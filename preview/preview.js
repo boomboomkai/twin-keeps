@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js'
-import {buildCharacter} from '../js/models.js'
+import {buildCharacter,SIZE} from '../js/models.js'
 const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
 const options={
- kind:{both:'兩隻一起',footman:'只看劍盾兵',zombie:'只看殭屍'},
- variant:{A:'圓潤可愛',B:'稜角硬派',C:'華麗奇幻'},
+ kind:{both:'兩隻一起',guardian:'鐵壁衛士',choker:'毒霧屍',kingdom:'劍盾兵升級前後',undead:'殭屍升級前後'},
  clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'},
  team:{blue:'藍隊',red:'紅隊'}
 }
-const state={kind:'both',variant:'A',clip:'auto',team:'blue'}
+const cast={both:['guardian','choker'],kingdom:['footman','guardian'],undead:['zombie','choker']}
+const state={kind:'both',clip:'auto',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -49,9 +49,9 @@ function resize(){
  renderer.setSize(w,h,false);camera.clearViewOffset();camera.aspect=w/h
  if(game){
   camera.setViewOffset(w,h,w/2-box.x-box.width/2,h/2-box.y-box.height/2,w,h)
-  camera.position.set(0,38*.819,38*.574);camera.lookAt(0,0,0)
+  camera.position.set(0,36*.74,36*.673);camera.lookAt(0,0,0)
  }else{
-  const dist=Math.max(4.6,(state.kind==='both'?6.68:3.84)*h/w)/zoom
+  const dist=Math.max(4.6,(cast[state.kind]?7.1:4.2)*h/w)/zoom
   camera.position.set(0,1+dist*.255,dist*.967);camera.lookAt(0,1,0)
  }
  camera.updateProjectionMatrix()
@@ -65,16 +65,16 @@ function rebuild(){
  Object.assign(key.shadow.camera,{left:-bound,right:bound,top:bound,bottom:-bound});key.shadow.camera.updateProjectionMatrix()
  units.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
  units.clear();actors=[]
- const both=state.kind==='both'
- for(const kind of ['footman','zombie']){
-  if(!both&&state.kind!==kind)continue
-  const side=kind==='footman'?-1:1
+ const list=cast[state.kind]||[state.kind],both=list.length>1
+ for(const kind of list){
+  const side=both?list.indexOf(kind)*2-1:kind==='choker'?1:-1
   for(let i=0;i<(game?6:1);i++){
-   const actor=buildCharacter(kind,state.variant,state.team),g=actor.group
+   const actor=buildCharacter(kind,'A',state.team),g=actor.group
    actors.push({...actor,side,i});units.add(g)
    g.rotation.y=game?-side*Math.PI/2:both?-side*.13:0
-   g.position.x=both?side*1.095:0
-   if(game){g.scale.setScalar(side<0?.68:.785);g.position.z=(i%3-1)*1.55}
+   g.position.x=both?side*1.18:0
+   g.scale.setScalar(SIZE[kind])
+   if(game){g.scale.multiplyScalar(/zombie|choker/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
   }
  }
  resize();draw()
@@ -89,7 +89,7 @@ function draw(){
  }
  world.rotation.y=game?0:angle
  for(const {group,update,side,i} of actors){
-  if(game)group.position.x=side*((state.kind==='both'?2.1:-.87)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
+  if(game)group.position.x=side*((cast[state.kind]?2.1:-.87)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
   update(game?'walk':anim,game?time+i*.137:t)
  }
  renderer.render(scene,camera)
@@ -99,7 +99,7 @@ for(const [key,choices] of Object.entries(options)){
  const row=$('#'+key)
  for(const [id,label] of Object.entries(choices)){
   const button=document.createElement('button')
-  button.innerHTML=key==='variant'?'<b>'+id+'</b>'+label:label
+  button.innerHTML=label
   button.setAttribute('aria-pressed',state[key]===id)
   row.append(button)
   button.onclick=()=>{

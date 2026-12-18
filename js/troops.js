@@ -1,13 +1,15 @@
 import * as T from '../vendor/three.module.min.js'
 import {UNITS} from './data.js'
 import {DT} from './sim.js'
-import {buildCharacter} from './models.js'
+import {buildCharacter,SIZE} from './models.js'
 
 // 已核准造型的兵種；其他兵種仍用 view.js 的方塊人。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
 const LOOKS={
   footman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
-  zombie:{variant:'A',scale:.88,walk:1.45,contact:.62,top:2.2}
+  guardian:{variant:'A',scale:.78*SIZE.guardian,walk:1.55,contact:.62,top:2.75},
+  zombie:{variant:'A',scale:.88,walk:1.45,contact:.62,top:2.2},
+  choker:{variant:'A',scale:.88*SIZE.choker,walk:1.6,contact:.62,top:2.35}
 }
 const MAX=160, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7

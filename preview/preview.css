@@ -16,8 +16,9 @@ small{position:absolute;bottom:2%;width:100%;text-align:center;pointer-events:no
 section{margin:6px auto 9px;width:min(98%,570px);padding:11px;border-radius:13px;display:grid;gap:7px}
 div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
 #clip{grid-template-columns:repeat(5,1fr) 1.6fr}
-#variant button{display:flex;justify-content:center;gap:6px}
-b{font:21px 標題}
+#kind{grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}
+#kind button{grid-column:span 2}
+#kind button:nth-child(n+4){grid-column:span 3}
 #team button{display:flex;justify-content:center;gap:7px}
 #team button:before{content:"";width:13px;height:13px;background:#3276ec;transform:rotate(45deg);border:1px solid #ffe0a1}
 #team button+button:before{background:#dc353c}

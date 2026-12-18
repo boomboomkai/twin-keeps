@@ -1,12 +1,14 @@
 import * as T from '../vendor/three.module.min.js'
 
+// 升級兵種比基本兵種大一號。
+export const SIZE={footman:1,guardian:1.1,zombie:1,choker:1.1}
 // 每個關節合併成一份頂點色網格，座標正面朝向 +Z。
 export function buildCharacter(kind,variant='A',team='blue'){
- const z=kind==='zombie', b=variant==='B', c=variant==='C', a=!b&&!c
+ const guard=kind==='guardian',choke=kind==='choker',z=kind==='zombie'||choke, b=variant==='B', c=variant==='C', a=!b&&!c
  const gold=b?0xe5a24b:0xffc04d, metal=b?0x53667c:c?0xb9a2ed:0x91adc6
  const dark=0x302033, leather=0x713d32, bone=0xffedbe
- const skin=z?(b?0x779945:c?0x42bc98:0x97cb68):0xffb478
- const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:0xffed52
+ const skin=choke?0x62b08c:z?(b?0x779945:c?0x42bc98:0x97cb68):0xffb478
+ const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:choke?0xd9ff3d:0xffed52,mist=0xa9e05c
  const group=new T.Group(), batches=new Map(), mat=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.76})
  const glow=new T.MeshBasicMaterial({vertexColors:true})
  function joint(parent,x=0,y=0,d=0){
@@ -16,8 +18,8 @@ export function buildCharacter(kind,variant='A',team='blue'){
  const arms=[],hands=[],legs=[],rig={hips,torso,head,arms,hands,legs}
  // 剖面由低到高，可偏心、收尖、削角。
  function form(j,col,x,y,d,w,h,l,n=6,profile=[[-.5,.68],[-.22,1],[.22,1],[.5,.68]],roll=0,pitch=0){
-  const key=j.id+'-'+(col===light)
-  if(!batches.has(key))batches.set(key,{j,p:[],k:[],lit:col===light})
+  const lit=col===light||col===mist,key=j.id+'-'+lit
+  if(!batches.has(key))batches.set(key,{j,p:[],k:[],lit})
   const {p,k}=batches.get(key), tint=new T.Color(col), rot=new T.Euler(pitch,0,roll)
   const rows=profile.map(([v,r,u=0,f=0])=>Array.from({length:n},(_,i)=>{
    const q=(i+.5)*Math.PI*2/n
@@ -44,15 +46,17 @@ export function buildCharacter(kind,variant='A',team='blue'){
  form(torso,cloth,0,.28,0,.32,.82,.235,N,[[-.5,1],[-.18,.84],[.3,1],[.5,.72]])
  // 腰帶跟著上半身轉動，腰側小包另外擺動。
  const belt=joint(torso);rig.belt=belt
- bar(belt,z?0xc88c50:leather,0,.115,0,.317,.112,.254,.04,8)
- bar(belt,gold,0,.115,.268,.08,.103,.025)
- const swing=joint(belt,.32,.13,.17);rig.swing=swing
+ const girth=choke?1.24:guard?1.16:1
+ bar(belt,z?0xc88c50:leather,0,.115,0,.317*girth,.112,.254*girth,.04,8)
+ bar(belt,gold,0,.115,.268*girth,.08,.103,.025)
+ const swing=joint(belt,.32*girth,.13,.17*girth);rig.swing=swing
  form(swing,z?light:leather,0,-.119,0,.102,.206,.082,5)
  bar(swing,z?dark:gold,0,-.054,0,.11,.05,.09,0,6)
  if(z){
   bar(swing,dark,0,-.221,0,.103,.04,.085)
   for(const i of [-1,1])bar(swing,dark,i*.076,-.13,.061,.012,.17,.014)
   for(let i=-2;i<=2;i++)form(torso,cloth,i*.119,-.14,.19,.06,.19+.05*(i%2),.035,4,[[-.5,0,.4],[.5,1]])
+  if(!choke){
   form(torso,dark,.148,.425,.212,.132,.35,.047,5)
   for(let i=0;i<3;i++)bar(torso,bone,.15,.343+i*.081,.261,.115-i*.009,.036,.016,.26)
   const stone=joint(torso,-.12,.45,-.28);stone.rotation.z=.38
@@ -60,19 +64,71 @@ export function buildCharacter(kind,variant='A',team='blue'){
   bar(stone,dark,0,.31,-.115,.034,.38,.014);bar(stone,dark,0,.37,-.12,.14,.06,.014)
   bar(stone,leather,0,-.02,0,.306,.1,.135,.1)
   bar(torso,leather,-.1,.43,.243,.046,.62,.017,-.51)
+  }else{
+   // 鼓脹的肚子、縫線與背上的毒氣桶。
+   const belly=joint(torso,0,.345,.15);rig.belly=belly
+   form(belly,skin,0,0,0,.385,.6,.33,8,[[-.5,.5],[-.24,.93],[.08,1],[.36,.8],[.5,.52]])
+   bar(belly,dark,.07,.01,.335,.017,.42,.014,.16)
+   for(let i=-1;i<=1;i++)bar(belly,bone,.07-i*.02,.01+i*.12,.345,.07,.022,.014,.16)
+   const tank=joint(torso,0,.5,-.36);tank.rotation.z=.12
+   form(tank,0x7a5a86,0,.06,0,.27,.82,.25,8,[[-.5,.72],[-.3,1],[.3,1],[.5,.72]])
+   for(const y of [-.2,.32])bar(tank,gold,0,y,0,.285,.07,.265,0,8)
+   bar(tank,light,0,.06,0,.281,.2,.261,0,8)
+   bar(tank,dark,0,.53,0,.09,.14,.09,0,6)
+   form(tank,gold,0,.62,0,.14,.07,.14,6)
+   rig.puffs=[0,1,2,3].map(()=>joint(tank,0,.66,0))
+   rig.puffs.forEach((j,i)=>form(j,i%2?mist:light,0,0,0,.13,.25,.13,6,[[-.5,.45],[-.2,1],[.2,1],[.5,.45]]))
+   rig.sacs=[[-.4,.74,-.02,.13],[-.27,.83,-.15,.09],[.36,.76,-.08,.1]].map(([x,y,d,r])=>{
+    const j=joint(torso,x,y,d);form(j,light,0,0,0,r,r*2,r,7,[[-.5,.45],[-.2,1],[.2,1],[.5,.45]]);return j
+   })
+  }
+ }else if(guard){
+  form(torso,metal,0,.4,.01,.355,.56,.27,N,[[-.5,.86],[-.1,.92],[.3,1],[.5,.74]])
+  bar(torso,gold,0,.655,.01,.31,.05,.24,0,N)
+  bar(torso,gold,0,.15,.01,.335,.045,.255,0,N)
+  sun(torso,.42,.285,.19)
+  form(torso,cloth,0,-.13,.25,.15,.36,.03,4,[[-.5,0],[-.3,1],[.5,1]])
+  bar(torso,gold,0,-.1,.278,.045,.14,.012,.785)
+  for(const i of [-1,1])form(torso,metal,i*.25,-.05,.14,.14,.27,.13,5,[[-.5,.7],[.5,1]])
+  const cape=joint(torso,0,.68,-.22);rig.cape=cape
+  form(cape,cloth,0,-.46,-.05,.36,.96,.05,4,[[-.5,1.16],[.5,.8]])
+  bar(cape,gold,0,-.91,-.055,.425,.06,.057)
+  bar(cape,gold,0,0,-.03,.3,.07,.07)
  }else sun(torso,.447,.247,.161)
  const faceW=a?.414:b?.357:.38
  form(head,skin,0,0,0,faceW,z?.79:.725,.349,N,[[-.5,.61],[-.29,.94],[.23,1],[.44,.79],[.5,.39]])
  if(z){
+  if(choke){
+   // 防毒面具：面罩、兩側濾罐與通往毒氣桶的軟管。
+   form(head,0x4a3a52,0,-.22,.3,.25,.34,.17,8,[[-.5,.62],[-.1,1],[.3,.95],[.5,.7]])
+   form(head,gold,0,-.23,.47,.12,.07,.12,8,straight,0,Math.PI/2)
+   form(head,light,0,-.23,.515,.075,.03,.075,8,straight,0,Math.PI/2)
+   for(const i of [-1,1]){
+    form(head,0x8b7a94,i*.25,-.29,.37,.11,.2,.11,8,straight,i*-.5,1.2)
+    form(head,gold,i*.3,-.32,.45,.118,.05,.118,8,straight,i*-.5,1.2)
+    bar(head,leather,i*.36,-.1,.1,.05,.08,.28)
+   }
+   for(let i=0;i<5;i++)form(head,i%2?0x4a3a52:0x8b7a94,-.34-.05*Math.sin(i*.7),-.3-i*.035,.24-i*.13,.075,.13,.075,6)
+  }else{
   bar(head,dark,0,-.22,.32,.226,.154,.036,.1)
   form(head,skin,.025,-.335,.191,.264,.172,.189,6,undefined,.14)
   for(let i=0;i<3;i++)bar(head,bone,i*.134-.137,-.183+i*.012,.364,.034,.084,.023,.13)
+  }
   for(let i=0;i<(c?6:3);i++)form(head,c?light:0x36583d,(i-1)*.089-.11,.372,-.052,.069,(b?.36:.2)+.086*(i%2),.094,5,tip,.55-i*.14)
  }else{
   form(head,metal,0,.315,0,.457,.465,.411,N,[[-.5,1],[.05,.97],[.36,.69],[.5,.32]])
   form(head,metal,0,.144,0,b?.57:.51,.125,.469,N,[[-.5,1],[.5,.81]])
   bar(head,gold,0,.087,0,b?.571:.514,.052,.473,0,N)
-  form(head,0xc73243,0,.61,-.086,.083,.305,.15,6,[[-.5,.38,0,.52],[.15,1],[.41,.84,0,-.73],[.5,0,0,-1.8]])
+  if(guard){
+   // 全罩頭盔：下顎護甲、護鼻與左右金翼。
+   form(head,metal,0,-.27,.045,.44,.3,.375,N,[[-.5,.66],[-.1,.95],[.5,1]])
+   bar(head,gold,0,-.135,.045,.445,.04,.38,0,N)
+   bar(head,gold,0,-.04,.4,.034,.24,.022)
+   for(const i of [-1,0,1])bar(head,dark,i*.1,-.27,.405,.018,.1,.02)
+   for(const i of [-1,1])for(let k=0;k<3;k++)
+    form(head,k?gold:0xffedbe,i*(.5+k*.045),.3-k*.07,-.05-k*.1,.05,.62-k*.13,.12,4,[[-.5,.7],[-.1,1],[.5,0,0,-.8]],-i*(.28+k*.2))
+   form(head,0xc73243,0,.66,-.1,.09,.46,.34,6,[[-.5,.55],[0,1],[.35,.9,0,-.2],[.5,.4,0,-.5]])
+  }else form(head,0xc73243,0,.61,-.086,.083,.305,.15,6,[[-.5,.38,0,.52],[.15,1],[.41,.84,0,-.73],[.5,0,0,-1.8]])
   bar(head,gold,0,.524,0,.11,.096,.104,0,6)
   if(c)form(head,light,0,.269,.414,.083,.247,.05,4,[[-.5,0],[0,1],[.5,0]])
   bar(head,leather,0,-.223,.343,.066,.019,.012,.07)
@@ -89,10 +145,21 @@ export function buildCharacter(kind,variant='A',team='blue'){
   legs.push(leg);arms.push(arm)
   form(leg,dark,0,-.231,0,.131,.46,.127,5)
   form(leg,leather,0,-.466,.052,.156,.288,.213,N,[[-.5,.92],[-.26,1],[.17,.94],[.5,.76,0,-.19]])
+  if(guard){
+   form(leg,metal,0,-.27,.04,.158,.2,.15,6,[[-.5,.8],[0,1],[.5,.7]])
+   form(leg,gold,0,-.26,.18,.05,.1,.03,4,[[-.5,0],[0,1],[.5,0]])
+   form(leg,metal,0,-.53,.16,.14,.13,.13,6)
+  }
   bar(leg,b?metal:0xb26b39,0,-.343,0,.151,.076,.152,0,6)
   const big=z&&i<0, len=big?.59:.454
   form(arm,z?skin:leather,0,-len/2,0,big?.17:.119,len+.09,big?.151:.12,5)
   form(arm,z?cloth:metal,0,0,0,b?.227:.182,.303,.198,N,[[-.5,1],[.19,.91],[.5,.44]])
+  if(guard){
+   form(arm,metal,i*.05,.07,0,.25,.3,.25,N,[[-.5,1],[.1,.92],[.5,.4]],-i*.16)
+   bar(arm,gold,i*.03,-.07,0,.256,.06,.256,-i*.16,N)
+   form(arm,gold,i*.07,.21,0,.06,.2,.06,5,tip)
+   form(arm,metal,0,-.34,0,.15,.19,.15,6)
+  }
   if(!z)bar(arm,gold,0,-.119,0,b?.231:.188,.055,.201,0,N)
   const hand=joint(arm,0,-len,0);hands.push(hand)
   form(hand,z?skin:0x5a3340,0,0,0,big?.206:.134,big?.357:.269,big?.18:.134,6)
@@ -108,6 +175,18 @@ export function buildCharacter(kind,variant='A',team='blue'){
    bar(sword,c?light:metal,0,.587,.048,.017,.59,.006)
   }else{
    const shield=joint(hand,0,0,.17);rig.shield=shield
+   if(guard){
+    // 幾乎與人同高的塔盾。
+    const tall=[[-.5,.55],[-.36,.95],[.4,1],[.5,.8]]
+    shield.position.y=.06
+    form(shield,gold,0,0,0,.45,1.26,.08,4,tall)
+    form(shield,metal,0,0,.035,.405,1.15,.08,4,tall)
+    form(shield,cloth,0,0,.07,.33,1,.07,4,tall)
+    for(const y of [-.36,.4])bar(shield,gold,0,y,.085,.4,.06,.06)
+    for(const x of [-.36,.36])for(const y of [-.36,.4])form(shield,bone,x,y,.135,.05,.1,.04,6)
+    sun(shield,.02,.155,.25)
+    continue
+   }
    const outline=[[-.5,0],[-.21,.86],[.377,1],[.5,b?.98:.68]]
    form(shield,gold,0,0,0,.324,.84,.069,4,outline)
    form(shield,cloth,0,.006,.042,.285,.742,.061,4,outline)
@@ -121,7 +200,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
   const mesh=new T.Mesh(g,lit?glow:mat);mesh.castShadow=true;j.add(mesh)
  }
  function update(clip,t){
-  const walk=clip==='walk', phase=t*Math.PI*2/(z?1.24:.84), swingX=walk?Math.sin(phase):0
+  const walk=clip==='walk', phase=t*Math.PI*2/(choke?1.36:z?1.24:guard?1:.84), swingX=walk?Math.sin(phase):0
   const u=clip==='attack'?t%1.65:-1, h=clip==='hit'?t%1.1:-1, f=clip==='death'?t%2.46:-1
   const smooth=T.MathUtils.smoothstep
   const wind=smooth(u,0,.46)-smooth(u,.46,.64), strike=smooth(u,.46,.64)-smooth(u,.78,1.55)
@@ -129,8 +208,9 @@ export function buildCharacter(kind,variant='A',team='blue'){
   const fall=smooth(f,.08,.64)-.104*Math.sin(Math.PI*smooth(f,.64,.96))
   hips.rotation.x=-fall*1.57
   hips.position.y=.61-.25*fall
+  hips.position.z=guard?.2*strike-.07*wind:0
   torso.position.y=.022*Math.sin(t*Math.PI*2/2.4)-.067*wind-.047*swingX**2
-  torso.rotation.set((z?.244:0)+.36*strike-.19*wind-.48*hurt,-.78*wind+.85*strike+.128*swingX,(z?.11:0)+swingX*(z?.177:.059))
+  torso.rotation.set((z?.244:0)+(guard?.2:choke?.5:.36)*strike-(choke?.34:.19)*wind-.48*hurt,(guard?.46:choke?-.12:-.78)*wind+(guard?-.6:choke?.1:.85)*strike+.128*swingX,(z?.11:0)+swingX*(z?.177:.059))
   head.rotation.set((z?-.181:0)+.055*Math.sin(t*3)-.17*hurt,-torso.rotation.y*.56,(z?.13:0)+.05*Math.sin(t*2))
   belt.position.y=walk?.014*Math.cos(phase*2):.006*Math.sin(t*Math.PI*2/2.4+.7)
   belt.rotation.z=walk?-.07*swingX:0
@@ -142,11 +222,23 @@ export function buildCharacter(kind,variant='A',team='blue'){
    leg.position.y=lift**2*(z&&k?.038:.161)
    leg.position.z=s*swingX*(z&&k?.092:.202)
    leg.rotation.x=lift*.25+.25*fall
-   const arm=arms[k]
-   arm.rotation.set(-(z?k?.73:.53:k?.58:.356)+s*swingX*.41-(k?.28*lag:1.98*wind+1.08*strike)+hurt*.63,
-    k?-.17*lag:.61*wind-.65*strike,s*(.157+hurt*.57+fall*.66+(k?.4*strike:.62*wind)))
-   hands[k].rotation.x=z?-.18*lag:k?-arm.rotation.x-.12:-.28*wind+.76*strike
+   const arm=arms[k],main=choke||!k
+   const w=guard?0:wind,q=guard?0:strike
+   arm.rotation.set(-(z?k?.73:.53:k?.58:.356)+s*swingX*.41-(main?1.98*w+1.08*q:.28*lag)+(guard&&k?.4*wind-.86*strike:0)+hurt*.63,
+    main?(k?-1:1)*(.61*w-.65*q):-.17*lag,s*(.157+hurt*.57+fall*.66+(main?.62*w:guard?.1*strike:.4*strike)))
+   hands[k].rotation.x=z?-.18*lag:k?-arm.rotation.x-.12:-.28*w+.76*q
   })
+  if(rig.cape)rig.cape.rotation.x=.12+torso.rotation.x*.6+(walk?.2+.1*Math.sin(phase*2):.035*Math.sin(t*2.2))+.45*lag-.3*wind-fall*.1
+  if(choke){
+   const pulse=.07*Math.sin(t*3.4)+(walk?.05*Math.sin(phase*2):0)
+   rig.belly.scale.set(1+pulse*.7+.12*wind,1-pulse*.4,1+pulse+.16*wind-.1*strike)
+   rig.sacs.forEach((j,i)=>j.scale.setScalar(1+.17*Math.sin(t*3.4+i*1.9)+.45*wind-.25*strike))
+   rig.puffs.forEach((j,i)=>{
+    const a=(t*.62+i*.25)%1,burst=1+.45*lag
+    j.position.set(Math.sin(i*2.4+a*3)*.17*a*burst,.66+a*.72*burst,-.14*a*burst)
+    j.scale.setScalar(Math.max(.001,Math.sin(Math.PI*a)*(.5+a)*burst*(1-fall*.6)))
+   })
+  }
  }
  update('idle',0);return {group,rig,update}
 }
