@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js'
-import {buildCharacter} from './models.js'
+import {buildCharacter} from '../js/models.js'
 const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
 const options={
  kind:{both:'兩隻一起',footman:'只看劍盾兵',zombie:'只看殭屍'},

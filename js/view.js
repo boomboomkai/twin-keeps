@@ -1,5 +1,7 @@
 import * as T from '../vendor/three.module.min.js'
 import { MAP as M, UNITS, BUILDINGS } from './data.js'
+import { DT } from './sim.js'
+import { Troops, DEATH_TIME } from './troops.js'
 
 const clamp = T.MathUtils.clamp
 const team = [0x2071cd,0xd63c31], tile = [0x284799,0x9c2935]
@@ -194,6 +196,7 @@ export class View {
     terrain(this.scene)
     this.parts=new Parts(this.scene,false)
     this.put=this.parts.put.bind(this.parts)
+    this.troops=new Troops(this.scene,!this.low)
     this.time=0
     this.shake=0
     this.fx=new WeakMap()
@@ -201,7 +204,7 @@ export class View {
     this.sparks=Array.from({length:240},()=>({life:0}))
     this.cursor=0
     this.keys=new Set()
-    this.distance=38
+    this.distance=this.touch?27:36
     this.x=-M.castleX
     this.z=0
     this.ray=new T.Raycaster()
@@ -230,7 +233,7 @@ export class View {
     this.x=clamp(this.x,-dx,dx)
     this.z=clamp(this.z,-dz,dz)
     const x=this.x+Math.sin(this.time*130)*this.shake
-    this.camera.position.set(x,d*.819,this.z+d*.574)
+    this.camera.position.set(x,d*.74,this.z+d*.673)
     this.camera.lookAt(x,0,this.z)
     this.camera.updateMatrixWorld()
     this.scene.fog.near=d+6
@@ -402,7 +405,15 @@ export class View {
     this.bar(e,x,top+.57,z-.69,2.37,e.remaining?1-e.remaining/e.duration:d.kind==='chest'?null:1-e.timer/(u?.spawn||d.cd))
   }
 
-  person(e,alpha,sink=0) {
+  person(e,alpha,sink=0,deadFor=-1) {
+    if(this.troops.has(e.type)){
+      const fx=this.fx.get(e),dead=deadFor>=0
+      const {x,z}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!dead&&fx?.flash>this.time,deadFor)
+      if(dead)return
+      this.put('round',0x8f874d,x,.027,z,.95,.036,.85)
+      if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type),z,1.15)
+      return
+    }
     const k=e.type,u=UNITS[k],p=this.put,fx=this.fx.get(e),dir=e.side?-1:1
     const flash=fx?.flash>this.time,t=team[e.side],c=flash?0xffffff:t,a=flash?0xffffff:accent[k]
     const size=k==='golem'?1.64:k==='skeleton' ? .77:clamp(.85+u.hp*.0005,.95,1.32)
@@ -445,12 +456,17 @@ export class View {
   }
   effect({type,entity:e}) {
     if(!e)return
-    if(type==='death')this.dead.push({e,end:this.time+.53})
+    if(type==='death'){
+      const life=this.troops.has(e.type)?DEATH_TIME:.53
+      this.dead.push({e,life,end:this.time+life})
+    }
     if(type!=='hit'&&type!=='attack')return
     if(!this.fx.has(e))this.fx.set(e,{})
     const f=this.fx.get(e)
-    if(type==='attack'){f.attack=this.time+.26;return}
+    if(type==='attack'){f.attack=this.time+.26;f.hitAt=this.sim.time;return}
+    if(f.flash>this.time-.25)return // 中毒每步扣血，避免一直閃白
     f.flash=this.time+.095
+    f.hurtAt=this.sim.time
     if(e.type==='castle'&&!e.side)this.shake=.24
     for(let i=0;i<5;i++){
       const a=this.sparks[this.cursor++%this.sparks.length]
@@ -468,6 +484,7 @@ export class View {
     this.jump(this.x+speed*(key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft')),this.z+speed*(key('ArrowDown')-key('ArrowUp')))
     this.shake=Math.max(0,this.shake-dt*1.1)
     this.parts.reset()
+    this.troops.reset()
     for(const ev of events)this.effect(ev)
     if(this.building)for(const {x,z,side,building} of s.slots){
       if(side||building)continue
@@ -482,9 +499,9 @@ export class View {
     for(const e of s.buildings)if(Math.abs(e.x-this.x)<extent)this.buildingModel(e)
     for(const e of s.units)if(Math.abs(e.x-this.x)<extent)this.person(e,alpha)
     for(let i=this.dead.length-1;i>=0;i--){
-      const {e,end}=this.dead[i]
+      const {e,end,life}=this.dead[i]
       if(end<this.time)this.dead.splice(i,1)
-      else this.person(e,1,1-(end-this.time)/.53)
+      else this.person(e,1,1-(end-this.time)/life,life-(end-this.time))
     }
     for(const a of s.projectiles){
       const r=a.type==='shell' ? .51:a.type==='orb' ? .41:.26
@@ -498,6 +515,7 @@ export class View {
       p('bar',a.life>.18?0xfff9de:0xffa026,a.x,a.y,a.z,r,r,r,this.time*8)
     }
     this.parts.upload()
+    this.troops.upload()
     this.renderer.info.reset()
     this.renderer.render(this.scene,this.camera)
     this.calls=this.renderer.info.render.calls

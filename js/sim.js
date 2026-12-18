@@ -111,7 +111,7 @@ export class Sim {
   }
   spawn(side,type,x,z,lane=+(z>0)){
     const d=U[type]
-    const u=this.entity(side,type,x,z,d.hp,type==='golem'?.58:type==='skeleton'?.27:.37)
+    const u=this.entity(side,type,x,z,d.hp,type==='golem'?.58:type==='skeleton'?.34:.5)
     Object.assign(u,{lane,armor:d.armor,def:d.def,air:!!d.air,target:null,
       expires:this.time+(d.life||Infinity),raiseAt:this.time+(d.raise||Infinity),
       poison:0,poisonTicks:0,stun:0,slow:0,slowUntil:0,dx:0,dz:0,joining:Math.abs(z-laneZ(x,lane))>1})
