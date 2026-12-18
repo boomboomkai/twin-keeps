@@ -1,0 +1,34 @@
+@font-face{font-family:標題;src:url(../fonts/title.woff2)}
+@font-face{font-family:內文;src:url(../fonts/body.woff2)}
+@font-face{font-family:內文;font-weight:700;src:url(../fonts/body-bold.woff2)}
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);color:#fff1ce;background:radial-gradient(ellipse at 50% 37%,#70958a,#234950 57%,#102b37);font:15px 內文,sans-serif;text-shadow:0 2px 2px #28120f}
+header,section{background:repeating-radial-gradient(ellipse 80% 9% at 10% 27%,transparent 2%,#28100926 10%,transparent 19%),linear-gradient(105deg,#402017,#703e24,#401e17);box-shadow:inset 0 0 0 3px #935c32,inset 0 0 0 5px #30150e,0 3px 9px #19090988;border:2px solid #dca65a;z-index:1}
+header{display:flex;align-items:center;justify-content:space-between;padding:7px 10px}
+h1{font:clamp(20px,5.9vw,32px) 標題;margin:0;color:#ffdf91;letter-spacing:.04em}
+button,a{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer;padding:0 3px;color:inherit;text-decoration:none;font:700 clamp(13px,3.7vw,16px) 內文;background:linear-gradient(#995f32,#784223 48%,#60301b 52%,#754326);border:1px solid #ca904c;border-radius:7px;box-shadow:inset 0 1px #ffdc8b88,inset 0 -3px #36191088,0 2px #28110b;text-shadow:inherit;touch-action:manipulation}
+a{background:none;border:none;box-shadow:none}
+#view,a{width:clamp(68px,20vw,110px)}
+button[aria-pressed=true]{color:#46200d;background:linear-gradient(#ffe699,#eaa746);border-color:#fff1a1;text-shadow:0 1px #ffe591;box-shadow:inset 0 -3px #af6127,0 0 7px #ffa73066}
+main{position:relative;min-height:0;min-width:0}
+canvas{position:absolute;width:100%;height:100%;touch-action:none}
+small{position:absolute;bottom:2%;width:100%;text-align:center;pointer-events:none;color:#f6e6bf;letter-spacing:.12em}
+section{margin:6px auto 9px;width:min(98%,570px);padding:11px;border-radius:13px;display:grid;gap:7px}
+div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+#clip{grid-template-columns:repeat(5,1fr) 1.6fr}
+#variant button{display:flex;justify-content:center;gap:6px}
+b{font:21px 標題}
+#team button{display:flex;justify-content:center;gap:7px}
+#team button:before{content:"";width:13px;height:13px;background:#3276ec;transform:rotate(45deg);border:1px solid #ffe0a1}
+#team button+button:before{background:#dc353c}
+footer{text-align:center;color:#ffdf9e;font-size:clamp(12px,3.55vw,15px)}
+.game canvas{position:fixed;inset:0;width:100vw;height:100dvh}
+.game small{display:none}
+@media(min-aspect-ratio:6/5){
+body{grid-template-columns:1fr min(43vw,440px);grid-template-rows:auto 1fr}
+header{grid-column:1/-1}
+section{align-self:center;width:98%;margin:0 2% 0 0}
+button,a{font-size:14px}
+footer{font-size:13px}
+}
+@media(max-width:360px),(max-height:355px){section{padding:7px;gap:4px}div{gap:3px}button,a{font-size:12px}header{padding:4px 7px}h1{font-size:18px}}

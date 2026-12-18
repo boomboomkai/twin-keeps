@@ -1,0 +1,136 @@
+import * as T from '../vendor/three.module.min.js'
+import {buildCharacter} from './models.js'
+const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
+const options={
+ kind:{both:'兩隻一起',footman:'只看劍盾兵',zombie:'只看殭屍'},
+ variant:{A:'圓潤可愛',B:'稜角硬派',C:'華麗奇幻'},
+ clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'},
+ team:{blue:'藍隊',red:'紅隊'}
+}
+const state={kind:'both',variant:'A',clip:'auto',team:'blue'}
+let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
+let angle=0,zoom=1,spin=!freeze,actors=[],last=0
+const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(42,1,.1,165)
+const key=new T.DirectionalLight(0xffe2b8,2.05),rim=new T.DirectionalLight(0xc2eeff,2.3)
+key.position.set(-4,7,4);rim.position.set(2,4,-4)
+key.castShadow=true
+key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.018
+scene.add(key,rim,new T.HemisphereLight(0xfff3e4,0xc79483,1.72))
+const world=new T.Group(),base=new T.Group(),field=new T.Group(),units=new T.Group()
+scene.add(world);world.add(base,field,units)
+function prop(parent,geo,color,x,y,z){
+ const m=new T.Mesh(geo,new T.MeshLambertMaterial({color,flatShading:true}))
+ m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m
+}
+for(const [y,r,s,h,color] of [[-.36,2.53,2.39,.16,0x463747],[-.26,2.55,2.55,.05,0xe3a954],[-.155,2.58,2.54,.18,0x83716a],[-.048,2.56,2.62,.096,0x92b54d]])
+ prop(base,new T.CylinderGeometry(r,s,h,40),color,0,y,0)
+let seed=73
+const rand=()=> (seed=seed*16807%2147483647)/2147483647
+for(let i=0;i<40;i++){
+ const a=i*Math.PI/20,x=Math.sin(a),z=Math.cos(a)
+ prop(base,new T.CylinderGeometry(.18,.21,.21,6),[0x998682,0xb2a08a,0x796d70][i%3],x*2.46,-.16,z*2.46).rotation.y=a
+ const r=1.94+rand()*.53
+ const tuft=prop(base,new T.ConeGeometry(.059,.12+rand()*.13,4),i%5?0x577c39:0xffdd74,x*r,.041,z*r)
+ tuft.rotation.z=rand()-.5
+}
+prop(field,new T.BoxGeometry(100,.15,80),0x86af58,0,-.08,0)
+prop(field,new T.BoxGeometry(100,.1,5.2),0xd9ae71,0,-.05,0)
+for(let i=0;i<110;i++){
+ const z=(rand()-.5)*32
+ prop(field,new T.CylinderGeometry(.14+rand()*.45,.16,.03,6),Math.abs(z)<2.6?0xcfa46c:0x769f49,(rand()-.5)*58,.001,z).scale.z=.52
+}
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,box=$('main').getBoundingClientRect()
+ if(!w||!h)return
+ renderer.setSize(w,h,false);camera.clearViewOffset();camera.aspect=w/h
+ if(game){
+  camera.setViewOffset(w,h,w/2-box.x-box.width/2,h/2-box.y-box.height/2,w,h)
+  camera.position.set(0,38*.819,38*.574);camera.lookAt(0,0,0)
+ }else{
+  const dist=Math.max(4.6,(state.kind==='both'?6.68:3.84)*h/w)/zoom
+  camera.position.set(0,1+dist*.255,dist*.967);camera.lookAt(0,1,0)
+ }
+ camera.updateProjectionMatrix()
+}
+function rebuild(){
+ document.body.classList.toggle('game',game)
+ $('#view').textContent=game?'回轉台':'遊戲視角'
+ $('#view').setAttribute('aria-pressed',game)
+ base.visible=!game;field.visible=game
+ const bound=game?13:3.6
+ Object.assign(key.shadow.camera,{left:-bound,right:bound,top:bound,bottom:-bound});key.shadow.camera.updateProjectionMatrix()
+ units.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
+ units.clear();actors=[]
+ const both=state.kind==='both'
+ for(const kind of ['footman','zombie']){
+  if(!both&&state.kind!==kind)continue
+  const side=kind==='footman'?-1:1
+  for(let i=0;i<(game?6:1);i++){
+   const actor=buildCharacter(kind,state.variant,state.team),g=actor.group
+   actors.push({...actor,side,i});units.add(g)
+   g.rotation.y=game?-side*Math.PI/2:both?-side*.13:0
+   g.position.x=both?side*1.095:0
+   if(game){g.scale.setScalar(side<0?.68:.785);g.position.z=(i%3-1)*1.55}
+  }
+ }
+ resize();draw()
+}
+function draw(){
+ const clips=['idle','walk','attack','hit','death'],lengths=[2.4,3.72,3.3,2.2,2.46]
+ let anim=state.clip,t=time
+ if(anim==='auto'){
+  let i=0;t%=14.08
+  while(i<4&&t>=lengths[i])t-=lengths[i++]
+  anim=clips[i]
+ }
+ world.rotation.y=game?0:angle
+ for(const {group,update,side,i} of actors){
+  if(game)group.position.x=side*((state.kind==='both'?2.1:-.87)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
+  update(game?'walk':anim,game?time+i*.137:t)
+ }
+ renderer.render(scene,camera)
+}
+for(const [key,choices] of Object.entries(options)){
+ if(Object.hasOwn(choices,q.get(key)))state[key]=q.get(key)
+ const row=$('#'+key)
+ for(const [id,label] of Object.entries(choices)){
+  const button=document.createElement('button')
+  button.innerHTML=key==='variant'?'<b>'+id+'</b>'+label:label
+  button.setAttribute('aria-pressed',state[key]===id)
+  row.append(button)
+  button.onclick=()=>{
+   state[key]=id
+   for(const item of row.children)item.setAttribute('aria-pressed',item===button)
+   if(key==='clip'){game=false;time=0}
+   if(key==='kind'){zoom=1;angle=0}
+   rebuild()
+  }
+ }
+}
+$('#view').onclick=()=>{game=!game;rebuild()}
+const points=new Map()
+function gap(){const [x,y]=points.values();return Math.hypot(x.clientX-y.clientX,x.clientY-y.clientY)}
+canvas.onpointerdown=e=>{spin=false;points.set(e.pointerId,e);canvas.setPointerCapture(e.pointerId)}
+canvas.onlostpointercapture=e=>points.delete(e.pointerId)
+canvas.onpointermove=e=>{
+ const prev=points.get(e.pointerId)
+ if(!prev||game)return
+ const d=points.size===2?gap():0
+ points.set(e.pointerId,e)
+ if(d){zoom=T.MathUtils.clamp(zoom*gap()/d,.67,2.2);resize()}
+ else angle+=(e.clientX-prev.clientX)*.013
+ draw()
+}
+new ResizeObserver(()=>{resize();draw()}).observe(canvas)
+rebuild()
+function loop(now){
+ const dt=last?Math.min(.06,(now-last)/1000):0;last=now
+ time+=dt;if(spin&&!game)angle+=dt*.22
+ draw()
+}
+function resume(){last=0;renderer.setAnimationLoop(document.hidden||freeze?null:loop)}
+document.addEventListener('visibilitychange',resume);resume()
