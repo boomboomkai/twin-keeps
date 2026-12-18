@@ -1,7 +1,7 @@
 // 遠程兵、其升級版與骷髏兵：共用 models.js 的造型工具，各自有身體與動作。
 // 每個函式建好模型後傳回 pose(clip,t)；攻擊命中點固定在動作第 .62 秒。
 const TAU=Math.PI*2, dark=0x302033, leather=0x713d32, bone=0xffedbe, gold=0xffc04d, metal=0x91adc6
-const puff=[[-.5,.45],[-.2,1],[.2,1],[.5,.45]]
+export const puff=[[-.5,.45],[-.2,1],[.2,1],[.5,.45]]
 
 // 讓手臂從肩膀伸向上半身座標中的握點，距離不足時稍微伸縮。
 export function reacher(T,length=.5,max=1.3){
@@ -13,7 +13,7 @@ export function reacher(T,length=.5,max=1.3){
   arm.quaternion.setFromUnitVectors(down,v.divideScalar(l))
  }
 }
-function timing(T,clip,t){
+export function timing(T,clip,t){
  const s=T.MathUtils.smoothstep
  const h=clip==='hit'?t%1.1:-1,f=clip==='death'?t%2.46:-1
  return {s,u:clip==='attack'?t%1.65:-1,hurt:s(h,0,.09)-s(h,.12,.72),

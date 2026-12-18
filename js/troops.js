@@ -5,6 +5,7 @@ import {buildCharacter,SIZE} from './models.js'
 
 // 已核准造型的兵種；其他兵種仍用 view.js 的方塊人。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
+// back：畫面上往自己陣營退後的距離，避免大體型貼身時把敵人包進身體。
 const LOOKS={
   footman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
   guardian:{variant:'A',scale:.78*SIZE.guardian,walk:1.55,contact:.62,top:2.75},
@@ -14,7 +15,9 @@ const LOOKS={
   necro:{variant:'A',scale:.8,walk:1.2,contact:.62,top:2.7},
   gunner:{variant:'A',scale:.78*SIZE.gunner,walk:1.5,contact:.62,top:2.5},
   highnecro:{variant:'A',scale:.8*SIZE.highnecro,walk:1.2,contact:.62,top:2.85},
-  skeleton:{variant:'A',scale:.8*SIZE.skeleton,walk:1.5,contact:.62,top:2}
+  skeleton:{variant:'A',scale:.8*SIZE.skeleton,walk:1.5,contact:.62,top:2},
+  mortar:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.75},
+  plague:{variant:'A',scale:.88*SIZE.plague,walk:1.3,contact:.62,top:2.45,back:.5}
 }
 const MAX=160, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7
@@ -88,7 +91,7 @@ export class Troops {
     let squad=this.squads.get(key)
     if(!squad)this.squads.set(key,squad=new Squad(this.scene,e.type,e.side,this.shadows))
     const look=squad.look,cd=UNITS[e.type].cd
-    const x=e.px+(e.x-e.px)*alpha,z=e.pz+(e.z-e.pz)*alpha
+    const x=e.px+(e.x-e.px)*alpha+(look.back||0)*(e.side?1:-1),z=e.pz+(e.z-e.pz)*alpha
     let clip='idle',t=now+e.id*.37,y=0
     if(deadFor>=0){
       clip='death';t=deadFor

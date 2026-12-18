@@ -504,9 +504,12 @@ export class View {
       else this.person(e,1,1-(end-this.time)/life,life-(end-this.time))
     }
     for(const a of s.projectiles){
-      const r=a.type==='shell' ? .51:a.type==='orb' ? .41:.26
-      p('gem',a.type==='shell'?0x442e2a:a.type==='orb'?0xb534ff:0xffd530,a.x,a.y,a.z,r,r,r)
-      p('bar',0xfff1a2,a.x,a.y+.12,a.z,r*.47,.14,r*.47)
+      const mortar=a.a.type==='mortar'
+      const r=mortar ? .36:a.type==='shell' ? .51:a.type==='orb' ? .41:.26
+      // 臼炮的炮口在頭頂上方，炮彈從那裡出發再慢慢回到原本的彈道。
+      const y=a.y+(mortar ? 1.1*Math.min(1,Math.hypot(a.tx-a.x,a.tz-a.z)/a.start):0)
+      p('gem',a.type==='shell'?0x442e2a:a.type==='orb'?0xb534ff:0xffd530,a.x,y,a.z,r,r,r)
+      p('bar',0xfff1a2,a.x,y+.12,a.z,r*.47,.14,r*.47)
     }
     for(const a of this.sparks)if(a.life>0){
       a.life-=dt
