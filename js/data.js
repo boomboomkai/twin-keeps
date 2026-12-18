@@ -1,0 +1,88 @@
+// 《雙城戰線》所有平衡數值。長度單位＝1 格，時間單位＝秒。
+export const ATTACKS = ['pierce', 'siege', 'normal', 'magic', 'hero', 'chaos'];
+export const ATTACK_NAMES = { pierce: '穿刺', siege: '破城', normal: '斬擊', magic: '奧術', hero: '聖光', chaos: '暗蝕' };
+export const ARMOR_NAMES = { light: '布甲', medium: '皮甲', heavy: '鐵甲', fort: '城牆', divine: '靈體', none: '法袍' };
+
+// 傷害倍率表 [攻擊類型][護甲類型]：1.5 剋制、1 普通、0.75 以下吃虧
+export const DAMAGE_TABLE = {
+  pierce: { light: 1.5, medium: 1, heavy: 0.75, fort: 0.5, divine: 0.5, none: 1.25 },
+  siege: { light: 0.75, medium: 0.75, heavy: 1, fort: 1.5, divine: 0.4, none: 0.75 },
+  normal: { light: 1, medium: 1.5, heavy: 0.75, fort: 0.6, divine: 0.5, none: 1.25 },
+  magic: { light: 1, medium: 0.75, heavy: 1.5, fort: 0.5, divine: 1, none: 0.75 },
+  hero: { light: 1, medium: 1, heavy: 1, fort: 0.65, divine: 1.5, none: 1.25 },
+  chaos: { light: 1.1, medium: 1, heavy: 0.9, fort: 0.8, divine: 0.75, none: 1.1 },
+};
+export const ARMOR_FACTOR = 0.05; // 減傷 = 甲*0.05 / (1 + 甲*0.05)
+
+export const RULES = {
+  startGold: 500, incomeInterval: 10,
+  baseIncome: 25,           // 每次發錢的基本收入
+  barracksIncome: 0.05,     // 每次發錢＝造價的 5%
+  specialIncome: 0.03, towerIncome: 0.015,
+  taxBracket: 80, taxStep: 0.1, taxMaxSteps: 8, // 每 80 收入，超出部分多扣 10%
+  chestBonus: 0.2, chestDecay: 0.8, chestMax: 5,
+  sellRefund: 0.6, winsNeeded: 2, roundLimit: 900,
+  castleHp: 6000, castleArmor: 6,
+  rescueDamage: 700,        // 緊急救援：每回合一次，傷害己方半場的敵軍
+};
+
+// 戰場左右對稱，x 向右、z 向下。藍方在左（x<0），紅方在右。
+export const MAP = { halfW: 48, halfH: 24, castleX: 41, laneZ: [-7.5, 7.5], laneHalfWidth: 2.6, convergeX: 33, slot: 3 };
+
+// dmg: [最小, 最大]；range<=1 為近戰；proj 為投射物樣式
+export const UNITS = {
+  // 曙光王國
+  footman:   { name: '劍盾兵', hp: 300, atk: 'normal', dmg: [22, 30], cd: 1.3, range: 0.9, speed: 2.2, armor: 'heavy', def: 3, spawn: 12 },
+  guardian:  { name: '鐵壁衛士', hp: 680, atk: 'normal', dmg: [42, 56], cd: 1.3, range: 0.9, speed: 2.0, armor: 'heavy', def: 6, spawn: 15, dodge: 0.12 },
+  marksman:  { name: '火槍手', hp: 240, atk: 'pierce', dmg: [32, 42], cd: 1.6, range: 4.2, speed: 2.1, armor: 'medium', def: 1, spawn: 12, proj: 'bullet', crit: [0.12, 1.6] },
+  gunner:    { name: '連環銃兵', hp: 460, atk: 'pierce', dmg: [66, 90], cd: 1.6, range: 4.6, speed: 2.1, armor: 'medium', def: 3, spawn: 17, proj: 'bullet', crit: [0.18, 1.8], splash: 0.8, noAir: true },
+  mortar:    { name: '臼炮兵', hp: 260, atk: 'siege', dmg: [80, 104], cd: 3.2, range: 7.2, speed: 1.9, armor: 'light', def: 0, spawn: 14, proj: 'shell', splash: 1.3, noAir: true },
+  crusader:  { name: '聖錘騎士', hp: 640, atk: 'hero', dmg: [52, 72], cd: 1.5, range: 0.9, speed: 2.6, armor: 'heavy', def: 5, spawn: 16, bash: [0.18, 30, 0.9] },
+  paladin:   { name: '曙光聖騎', hp: 940, atk: 'hero', dmg: [82, 112], cd: 1.5, range: 0.9, speed: 2.6, armor: 'heavy', def: 8, spawn: 22, bash: [0.18, 40, 0.9], armorAura: 2 },
+  griffin:   { name: '天翼騎士', hp: 460, atk: 'magic', dmg: [44, 58], cd: 1.9, range: 3.4, speed: 2.7, armor: 'light', def: 3, spawn: 15, proj: 'bolt', air: true, splash: 0.7 },
+  // 永夜亡者
+  zombie:    { name: '殭屍', hp: 360, atk: 'chaos', dmg: [30, 38], cd: 1.9, range: 0.9, speed: 1.8, armor: 'medium', def: 2, spawn: 12, poison: [7, 3] },
+  choker:    { name: '毒霧屍', hp: 560, atk: 'chaos', dmg: [46, 60], cd: 1.9, range: 0.9, speed: 1.9, armor: 'medium', def: 4, spawn: 14, poison: [12, 3] },
+  plague:    { name: '腐沼巨屍', hp: 1100, atk: 'chaos', dmg: [88, 112], cd: 1.9, range: 0.9, speed: 2.0, armor: 'medium', def: 6, spawn: 19, poison: [18, 4] },
+  necro:     { name: '喚骨師', hp: 310, atk: 'magic', dmg: [46, 58], cd: 1.8, range: 3.2, speed: 2.1, armor: 'none', def: 1, spawn: 14, proj: 'orb', raise: 11 },
+  highnecro: { name: '冥喚大師', hp: 520, atk: 'magic', dmg: [66, 80], cd: 1.6, range: 3.4, speed: 2.1, armor: 'none', def: 3, spawn: 18, proj: 'orb', raise: 8 },
+  skeleton:  { name: '骷髏兵', hp: 170, atk: 'normal', dmg: [13, 19], cd: 1.4, range: 0.9, speed: 2.3, armor: 'light', def: 1, life: 35, summoned: true },
+  vampire:   { name: '血衣獵手', hp: 500, atk: 'pierce', dmg: [42, 56], cd: 1.3, range: 0.9, speed: 2.4, armor: 'light', def: 5, spawn: 14, lifesteal: 0.45 },
+  vamplord:  { name: '血衣伯爵', hp: 780, atk: 'pierce', dmg: [62, 80], cd: 1.3, range: 0.9, speed: 2.5, armor: 'light', def: 7, spawn: 20, lifesteal: 0.8 },
+  banshee:   { name: '哀鳴幽靈', hp: 370, atk: 'magic', dmg: [56, 72], cd: 1.5, range: 2.9, speed: 2.1, armor: 'divine', def: 1, spawn: 15, proj: 'orb', slow: [0.25, 3] },
+  golem:     { name: '縫合巨像', hp: 1250, atk: 'siege', dmg: [118, 146], cd: 1.8, range: 0.95, speed: 2.2, armor: 'heavy', def: 7, spawn: 18, bash: [0.3, 90, 0] },
+};
+
+// kind: barracks 出兵 / tower 防禦塔 / special 特殊 / chest 金庫；upg＝可升級成哪些
+export const BUILDINGS = {
+  b_foot:    { name: '劍盾營', kind: 'barracks', cost: 110, unit: 'footman', hp: 1200, upg: ['b_guard'] },
+  b_guard:   { name: '鐵壁堡', kind: 'barracks', cost: 180, unit: 'guardian', hp: 1400 },
+  b_marks:   { name: '火槍靶場', kind: 'barracks', cost: 150, unit: 'marksman', hp: 1100, upg: ['b_gun'] },
+  b_gun:     { name: '連環銃坊', kind: 'barracks', cost: 190, unit: 'gunner', hp: 1300 },
+  b_mortar:  { name: '臼炮工坊', kind: 'barracks', cost: 220, unit: 'mortar', hp: 1200 },
+  b_crus:    { name: '聖錘會館', kind: 'barracks', cost: 270, unit: 'crusader', hp: 1300, upg: ['b_pala'] },
+  b_pala:    { name: '曙光聖殿', kind: 'barracks', cost: 260, unit: 'paladin', hp: 1600 },
+  b_griff:   { name: '天翼棲所', kind: 'barracks', cost: 250, unit: 'griffin', hp: 1200 },
+  k_tower:   { name: '弩箭塔', kind: 'tower', cost: 160, hp: 1500, atk: 'pierce', dmg: [78, 98], cd: 1, range: 7.2, proj: 'arrow' },
+  k_cannon:  { name: '攻城巨炮', kind: 'special', cost: 220, hp: 1000, skill: 'cannon', atk: 'siege', cd: 16, dmg: [280, 360], splash: 2.4 },
+
+  d_zombie:  { name: '荒墳', kind: 'barracks', cost: 110, unit: 'zombie', hp: 1200, upg: ['d_choke'] },
+  d_choke:   { name: '毒霧墓地', kind: 'barracks', cost: 120, unit: 'choker', hp: 1300, upg: ['d_plague'] },
+  d_plague:  { name: '腐沼祭壇', kind: 'barracks', cost: 230, unit: 'plague', hp: 1500 },
+  d_necro:   { name: '喚骨祠', kind: 'barracks', cost: 200, unit: 'necro', hp: 1200, upg: ['d_hnecro'] },
+  d_hnecro:  { name: '冥喚塔', kind: 'barracks', cost: 190, unit: 'highnecro', hp: 1400 },
+  d_vamp:    { name: '血月酒窖', kind: 'barracks', cost: 230, unit: 'vampire', hp: 1300, upg: ['d_vlord'] },
+  d_vlord:   { name: '血月莊園', kind: 'barracks', cost: 250, unit: 'vamplord', hp: 1500 },
+  d_bansh:   { name: '哀鳴迴廊', kind: 'barracks', cost: 280, unit: 'banshee', hp: 1200 },
+  d_golem:   { name: '縫合工坊', kind: 'barracks', cost: 360, unit: 'golem', hp: 1400 },
+  d_tower:   { name: '魂火塔', kind: 'tower', cost: 180, hp: 1500, atk: 'chaos', dmg: [70, 88], cd: 1, range: 6.5, proj: 'orb' },
+  d_skulls:  { name: '骸骨祭台', kind: 'special', cost: 170, hp: 1200, skill: 'raise', cd: 9 },
+
+  chest:     { name: '王家金庫', kind: 'chest', cost: 320, hp: 700 },
+};
+export const BUILDING_DEF = 5; // 所有建築護甲值（類型皆為 fort）
+
+export const RACES = {
+  kingdom: { name: '曙光王國', build: ['b_foot', 'b_marks', 'b_mortar', 'b_crus', 'b_griff', 'k_tower', 'k_cannon', 'chest'] },
+  undead:  { name: '永夜亡者', build: ['d_zombie', 'd_necro', 'd_vamp', 'd_bansh', 'd_golem', 'd_tower', 'd_skulls', 'chest'] },
+};

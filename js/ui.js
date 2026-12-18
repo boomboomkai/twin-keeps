@@ -1,0 +1,253 @@
+import {RACES, BUILDINGS as B, UNITS as U, RULES as R, MAP as M, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
+
+const $ = id => document.getElementById(id)
+const write = (node, value) => { if (node.textContent !== String(value)) node.textContent = value }
+const money = n => Number(n.toFixed(2))
+const pct = n => Math.round(n * 100) + '%'
+const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
+const notes = ['點選下方兵營，再點綠色空地建造。','點我方兵營，花金幣升級兵種。',`每隔 ${R.incomeInterval} 秒收到金幣，建造兵營能提高收入。`]
+const crest = [
+'M5 4h22v14q-2 8-11 12Q7 26 5 18Z M16 7v18M9 13h14',
+'M4 4Q40 16 4 28L14 16Z M2 16h27l-5-5m5 5-5 5',
+'M3 16 25 4l4 8L8 23ZM14 22a6 6 0 1 1-12 0 6 6 0 1 1 12 0',
+'M16 2 20 12 29 16 20 20 16 30 12 20 3 16 12 12Z',
+'M16 28Q0 19 2 5l12 6 2 6 2-6L30 5Q32 19 16 28ZM5 13l8 5m14-5-8 5',
+'M4 3h5v5h4V3h6v5h4V3h5v10l-4 2 2 14H6l2-14-4-2ZM15 29v-8h2v8',
+'M6 20Q-5 1 16 2q21 0 10 18l-4 2v6H10v-6ZM9 13l4 2m10-2-4 2m-3 9v6',
+'M3 13V9q0-5 6-5h14q6 0 6 5v4Zm0 3v11h26V16H18v5h-4v-5Z'
+]
+function icon(i) {
+  return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${crest[i]}" fill="#62331c" stroke="#ffda83" stroke-linejoin="round" stroke-width="2"/></svg>`
+}
+function counter(atk) {
+  const group = sign => Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => armor[key]+'×'+v).join('、') || '無'
+  return `<div class="good">剋制　${group(1)}</div><div class="weak">弱勢　${group(-1)}</div>`
+}
+function stats(u) {
+  const skills = [
+    u.air && '飛行', u.dodge && '閃避'+pct(u.dodge),
+    u.crit && `暴擊${pct(u.crit[0])}（×${u.crit[1]}）`,
+    u.bash && `重擊${pct(u.bash[0])}（傷害＋${u.bash[1]}${u.bash[2]?'、暈眩'+u.bash[2]+'秒':''}）`,
+    u.splash && '濺射半徑'+u.splash, u.armorAura && '周圍六格護甲＋'+u.armorAura,
+    u.poison && `劇毒每秒${u.poison[0]}，持續${u.poison[1]}秒`,
+    u.lifesteal && '吸血'+pct(u.lifesteal), u.slow && `緩速${pct(u.slow[0])}，持續${u.slow[1]}秒`,
+    u.raise && `每${u.raise}秒從六格內的遺體召喚骷髏`, u.life && '存在'+u.life+'秒'
+  ].filter(Boolean).join(' · ')
+  return (u.armor ? `<b>${u.name}</b>　生命 ${u.hp} · ${armor[u.armor]}甲 ${u.def}<br>移速 ${u.speed}${u.spawn?' · 每 '+u.spawn+' 秒出兵':''}<br>` : '') +
+    `${attack[u.atk]} ${u.dmg.join('～')} · 間隔 ${u.cd}秒 · 射程 ${u.range}<br>${u.noAir || (!u.air && u.range<=1)?'限地面':'可對空'}${skills?' · '+skills:''}` + counter(u.atk)
+}
+function describe(b) {
+  if (b.unit) return stats(U[b.unit])
+  if (b.atk) return stats(b)
+  if (b.skill === 'cannon') return `每 ${b.cd} 秒轟擊隨機敵方建築，無建築時轟擊主城。傷害 ${b.dmg.join('～')}，濺射半徑 ${b.splash}。`
+  if (b.skill === 'raise') return `每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。<br>${stats(U.skeleton)}`
+  return `第一座提高收入 ${pct(R.chestBonus)}，後續每座的加成為上一座的 ${pct(R.chestDecay)}。上限 ${R.chestMax} 座，造價不計入收入。`
+}
+function details(key) {
+  const b=B[key]
+  return `<h3>${b.name}　${b.cost} 金</h3>生命 ${b.hp} · 建築甲 ${BUILDING_DEF} · 施工 ${b.kind==='tower'?8:2} 秒<hr>${describe(b)}`
+}
+export class UI {
+  constructor(sim, view, start) {
+    Object.assign(this, {sim, view, start, menu:true, paused:false, speed:1, buildKey:null})
+    const choices = ['kingdom','undead','普通']
+    const races = Object.keys(RACES)
+    ;[races,races,['簡單','普通','困難']].forEach((keys,i) => {
+      const row = document.createElement('div')
+      row.className='row'
+      row.innerHTML='<label>'+['我方','敵方','難度'][i]+'</label>'
+      for (const key of keys) {
+        const button=document.createElement('button')
+        button.textContent=RACES[key]?.name || key
+        button.setAttribute('aria-pressed',choices[i]===key)
+        button.onclick=()=>{
+          choices[i]=key
+          for (const child of row.querySelectorAll('button')) child.setAttribute('aria-pressed',child===button)
+        }
+        row.append(button)
+      }
+      $('options').append(row)
+    })
+    $('start').onclick=()=>start(...choices)
+    $('speed').onclick=()=>{this.speed=this.speed%3+1}
+    $('pause').onclick=()=>{this.paused=!this.paused}
+    $('home').onclick=()=>view.jump(-M.castleX)
+    $('front').onclick=()=>{
+      const xs=sim.units.filter(u=>!u.side).map(u=>u.x)
+      view.jump(xs.length ? Math.max(...xs) : 0)
+    }
+    $('rescue').onclick=()=>sim.rescue(0)
+    $('skip').onclick=()=>{this.skipped=true; $('coach').hidden=true}
+    $('cancel').onclick=()=>this.clear()
+    window.addEventListener('contextmenu',e=>{e.preventDefault();this.clear()})
+    window.addEventListener('keydown',e=>{if(e.key==='Escape')this.clear()})
+    $('mini').onclick=e=>{
+      const box=$('mini').getBoundingClientRect()
+      view.jump(((e.clientX-box.left)/box.width*2-1)*M.halfW,((e.clientY-box.top)/box.height*2-1)*M.halfH)
+    }
+    $('result').oncancel=e=>e.preventDefault()
+    $('back').onclick=()=>{
+      $('result').close()
+      this.menu=true
+      $('hud').hidden=true
+      $('title').hidden=false
+    }
+    $('again').onclick=()=>{
+      $('result').close()
+      if(sim.wins.some(w=>w>=R.winsNeeded)) start(...choices)
+      else {sim.nextRound(); view.jump(-M.castleX); this.showGame()}
+    }
+  }
+  clear() {
+    this.buildKey=this.selected=null
+    this.view.building=false
+    $('placement').hidden=$('info').hidden=$('tip').hidden=true
+    clearTimeout(this.hover)
+  }
+  showGame() {
+    this.clear()
+    this.menu=this.paused=false
+    if(this.sim.round===1) {this.speed=1; this.skipped=new URLSearchParams(location.search).get('auto')==='1'}
+    $('title').hidden=true
+    $('hud').hidden=false
+    $('deck').replaceChildren()
+    this.lastUpdate=-1
+    RACES[this.sim.races[0]].build.forEach((key,i)=>{
+      const b=B[key], u=U[b.unit], card=document.createElement('button')
+      card.dataset.key=key
+      const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill?'遠程轟炸':'提高收入'
+      card.innerHTML=`<span>${icon(i===6&&b.skill==='cannon'?2:i)}<b>${b.name}</b></span><strong>${b.cost}</strong><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small>`
+      let long=false
+      const hide=()=>{clearTimeout(this.hover); $('tip').hidden=true}
+      const show=()=>{
+        const tip=$('tip')
+        tip.innerHTML=details(key)
+        tip.hidden=false
+        tip.style.left=Math.max(6, Math.min(innerWidth-tip.offsetWidth-6,card.getBoundingClientRect().left))+'px'
+      }
+      card.onpointerenter=e=>{if(e.pointerType==='mouse')this.hover=setTimeout(show,320)}
+      card.onpointerdown=e=>{
+        hide()
+        long=false
+        if(e.pointerType!=='mouse')this.hover=setTimeout(()=>{long=true;show()},450)
+      }
+      card.onpointercancel=hide
+      card.onpointerleave=e=>{if(!long || e.pointerType==='mouse')hide()}
+      card.onpointerup=()=>clearTimeout(this.hover)
+      card.onclick=()=>{
+        if(long){long=false;return}
+        this.clear()
+        if(card.classList.contains('poor'))return
+        this.buildKey=key
+        this.view.building=true
+        $('placement').hidden=false
+        write($('placement').firstElementChild,'選擇空地建造'+b.name)
+      }
+      $('deck').append(card)
+    })
+    this.update()
+  }
+  tap(item) {
+    const s=this.sim
+    if(this.menu || s.winner!==null)return
+    if(this.buildKey && item && 'building' in item && !item.building) {
+      if(s.build(0,this.buildKey,item) && !this.affordable(this.buildKey)) this.clear()
+      return
+    }
+    this.clear()
+    if(!item)return
+    if('building' in item)item=item.building
+    if(!item)return
+    this.selected=item
+    this.panel()
+  }
+  affordable(key) {
+    return this.sim.gold[0]>=B[key].cost && (key!=='chest'||this.sim.buildings.filter(b=>!b.side&&b.type===key).length<R.chestMax)
+  }
+  panel(){
+    const a=this.selected,s=this.sim,b=B[a.type],u=U[a.type], own=a.side===0 && b, up=own && b.upg?.[0]
+    const info=$('info')
+    info.hidden=false
+    info.innerHTML=`<button id="close" aria-label="關閉">×</button><h3>${a.side?'敵方':'我方'} · ${b?.name||u?.name||'主城'}</h3>
+      <div id="status"></div>${b?'建築甲 '+BUILDING_DEF+' · 投資 '+a.spent+' 金<hr>'+describe(b):u?stats(u):'建築甲 '+R.castleArmor}
+      ${up?'<hr><b>升級後 · '+B[up].name+'</b><br>'+describe(B[up]):''}
+      ${own?`<div class="row actions">${up?`<button id="upgrade" class="gold">升級 ${B[up].cost} 金</button>`:''}<button id="sell">出售 ＋${money(a.spent*R.sellRefund)}</button></div>`:''}`
+    $('close').onclick=()=>this.clear()
+    if(up)$('upgrade').onclick=()=>{if(s.upgrade(0,a,up))this.clear()}
+    if(own)$('sell').onclick=()=>{if(s.sell(0,a))this.clear()}
+    info.scrollTop=0
+    this.status()
+  }
+  status(){
+    const a=this.selected
+    if(a.hp<=0 || (a.slot && a.slot.building!==a)){this.clear();return}
+    const b=B[a.type]
+    write($('status'),`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`+(a.remaining>0?' · 施工 '+Math.ceil(a.remaining)+' 秒':b?.unit?' · 出兵 '+Math.ceil(a.timer)+' 秒':''))
+    if($('upgrade'))$('upgrade').disabled=a.remaining>0 || this.sim.gold[0]<B[b.upg[0]].cost
+  }
+  update() {
+    if(this.menu)return
+    const s=this.sim
+    if(s.winner!==null) {
+      const modal=$('result')
+      if(!modal.open){
+        this.clear()
+        write(modal.querySelector('small'),s.wins.some(w=>w>=R.winsNeeded)?'對戰結束':'第 '+s.round+' 局結束')
+        write(modal.querySelector('h2'),s.winner===-1?'平手，再戰一局':s.winner===0?'我方勝利':'敵方勝利')
+        write(modal.querySelector('p'),`我方　${s.wins[0]}　比　${s.wins[1]}　敵方`)
+        modal.showModal()
+      }
+      return
+    }
+    write($('speed'),this.speed+'×')
+    write($('pause'),this.paused?'繼續':'暫停')
+    if(this.selected)this.status()
+    for(const card of $('deck').children){
+      card.classList.toggle('poor',!this.affordable(card.dataset.key))
+      card.classList.toggle('active',card.dataset.key===this.buildKey)
+    }
+    $('coach').hidden=!!(this.skipped||s.round!==1||s.time>=36||this.buildKey||this.selected)
+    if(!$('coach').hidden)write($('coach').firstElementChild,notes[Math.floor(s.time/12)])
+    $('rescue').disabled=s.used[0]
+    write($('rescue'),s.used[0]?'已救援':'緊急救援')
+    if(performance.now()-this.lastUpdate<90 && this.lastUpdate>=0)return
+    this.lastUpdate=performance.now()
+    for(const [i,id] of ['blue','red'].entries()){
+      const h=Math.max(0,Math.ceil(s.castles[i].hp)), node=$(id)
+      write(node,(i?'敵方':'我方')+' '+h+'　'+s.wins[i]+' 勝')
+      node.nextElementSibling.firstElementChild.style.width=pct(h/R.castleHp)
+    }
+    write($('round'),'第 '+s.round+' 局')
+    write($('time'),time(Math.max(0,Math.ceil(R.roundLimit-s.time))))
+    write($('gold'),Math.floor(s.gold[0])+' 金')
+    write($('income'),'＋'+Math.floor(s.income(0))+' ／ '+Math.ceil(R.incomeInterval-s.time%R.incomeInterval)+' 秒')
+    this.minimap()
+  }
+  minimap(){
+    const c=$('mini').getContext('2d'),s=this.sim
+    c.setTransform(204/M.halfW,0,0,102/M.halfH,204,102)
+    c.fillStyle='#496643'
+    c.fillRect(-M.halfW,-M.halfH,2*M.halfW,2*M.halfH)
+    c.fillStyle='#49899a'
+    c.fillRect(-2,-M.halfH,4,M.halfH*2)
+    c.strokeStyle='#ba9764'
+    c.lineWidth=2*M.laneHalfWidth
+    for(const z of M.laneZ){
+      c.beginPath()
+      c.moveTo(-M.castleX,0);c.lineTo(-M.convergeX,z);c.lineTo(M.convergeX,z);c.lineTo(M.castleX,0);c.stroke()
+    }
+    for(const [group,r] of [[s.buildings,1.35],[s.units,.82],[s.castles,2.7]])for(const e of group){
+      c.fillStyle=e.side?'#ff7359':'#69caff'
+      c.strokeStyle='#282630'
+      c.lineWidth=.42
+      c.beginPath()
+      if(group===s.units)c.arc(e.x,e.z,r,0,Math.PI*2)
+      else c.rect(e.x-r,e.z-r,2*r,2*r)
+      c.fill();c.stroke()
+    }
+    c.strokeStyle='#fff2ba'
+    c.lineWidth=.6
+    const w=this.view.distance*.768*this.view.camera.aspect, h=this.view.distance*.94
+    c.strokeRect(this.view.x-w/2,this.view.z-h/2,w,h)
+  }
+}
