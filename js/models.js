@@ -1,15 +1,15 @@
 import * as T from '../vendor/three.module.min.js'
-import {RANGED} from './models_ranged.js'
+import {RANGED,reacher} from './models_ranged.js'
 
 // 升級兵種比基本兵種大一號。
-export const SIZE={footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,necro:1}
+export const SIZE={footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,gunner:1.1,necro:1,highnecro:1.14,skeleton:.84}
 // 每個關節合併成一份頂點色網格，座標正面朝向 +Z。
 export function buildCharacter(kind,variant='A',team='blue'){
  const guard=kind==='guardian',choke=kind==='choker',z=kind==='zombie'||choke, b=variant==='B', c=variant==='C', a=!b&&!c
  const gold=b?0xe5a24b:0xffc04d, metal=b?0x53667c:c?0xb9a2ed:0x91adc6
  const dark=0x302033, leather=0x713d32, bone=0xffedbe
  const skin=choke?0x62b08c:z?(b?0x779945:c?0x42bc98:0x97cb68):0xffb478
- const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:choke?0xd9ff3d:kind==='necro'?0xc98aff:0xffed52,mist=kind==='marksman'?0xe9e2d2:0xa9e05c
+ const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:choke?0xd9ff3d:kind==='highnecro'?0xff8df2:/necro|skeleton/.test(kind)?0xc98aff:0xffed52,mist=/marksman|gunner/.test(kind)?0xe9e2d2:0xa9e05c
  const group=new T.Group(), batches=new Map(), mat=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.76})
  const glow=new T.MeshBasicMaterial({vertexColors:true})
  function joint(parent,x=0,y=0,d=0){
@@ -19,7 +19,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
  const arms=[],hands=[],legs=[],rig={hips,torso,head,arms,hands,legs}
  // 剖面由低到高，可偏心、收尖、削角。
  function form(j,col,x,y,d,w,h,l,n=6,profile=[[-.5,.68],[-.22,1],[.22,1],[.5,.68]],roll=0,pitch=0){
-  const lit=col===light||col===mist||kind==='marksman'&&(col===0xffffff&&j!==head||col===0xff9a2e),key=j.id+'-'+lit
+  const lit=col===light||col===mist||/marksman|gunner/.test(kind)&&(col===0xffffff&&j!==head||col===0xff9a2e),key=j.id+'-'+lit
   if(!batches.has(key))batches.set(key,{j,p:[],k:[],lit})
   const {p,k}=batches.get(key), tint=new T.Color(col), rot=new T.Euler(pitch,0,roll)
   const rows=profile.map(([v,r,u=0,f=0])=>Array.from({length:n},(_,i)=>{
@@ -44,7 +44,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
   }
   form(j,c?light:gold,0,y,d+.008,s*.46,s*.92,.024,8,[[-.5,0],[0,1],[.5,0]])
  }
- const pose=RANGED[kind]?.({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,mist,straight,tip})
+ const pose=RANGED[kind]?.({kind,T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,mist,straight,tip})
  if(!pose)melee()
  function melee(){
  form(torso,cloth,0,.28,0,.32,.82,.235,N,[[-.5,1],[-.18,.84],[.3,1],[.5,.72]])
@@ -170,19 +170,17 @@ export function buildCharacter(kind,variant='A',team='blue'){
   if(z){
    for(let k=-1;k<=1;k++)form(hand,bone,k*(big?.128:.08),big?-.184:-.138,.086,.047,big?.255:.158,.055,4,[[-.5,0,0,1],[.12,1],[.5,.79]],k*.23)
   }else if(i<0){
-   const sword=joint(hand,0,0,.045);rig.sword=sword
-   sword.rotation.set(.91,0,.27)
+   const sword=joint(torso);rig.sword=sword
    bar(sword,leather,0,0,0,.047,.477,.046,0,6)
    form(sword,gold,0,-.239,0,.076,.132,.072,5)
    form(sword,gold,0,.216,0,.222,.11,.063,4)
    form(sword,0xd1ecff,0,.676,0,b?.142:.109,.852,.046,4,[[-.5,.83],[-.41,1],[.29,.76],[.5,0]])
    bar(sword,c?light:metal,0,.587,.048,.017,.59,.006)
   }else{
-   const shield=joint(hand,0,0,.17);rig.shield=shield
+   const shield=joint(torso);rig.shield=shield
    if(guard){
     // 幾乎與人同高的塔盾。
     const tall=[[-.5,.55],[-.36,.95],[.4,1],[.5,.8]]
-    shield.position.y=.06
     form(shield,gold,0,0,0,.45,1.26,.08,4,tall)
     form(shield,metal,0,0,.035,.405,1.15,.08,4,tall)
     form(shield,cloth,0,0,.07,.33,1,.07,4,tall)
@@ -204,6 +202,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
   g.setAttribute('color',new T.Float32BufferAttribute(k,3));g.computeVertexNormals()
   const mesh=new T.Mesh(g,lit?glow:mat);mesh.castShadow=true;j.add(mesh)
  }
+ const reach=reacher(T,.454,1.45),grip=new T.Vector3()
  function update(clip,t){
   const hitT=clip==='hit'?t%1.1:-1
   mat.emissive.setRGB(1,.62,.47).multiplyScalar(hitT>=0&&hitT<.145?1.45:0)
@@ -230,12 +229,28 @@ export function buildCharacter(kind,variant='A',team='blue'){
    // 從髖部擺動，大腿根留在衣服裡。
    leg.position.y=lift**2*(z&&k?.02:.075)
    leg.rotation.x=-s*swingX*(z&&k?.2:.42)+.25*fall
+   if(!z)return
    const arm=arms[k],main=choke||!k
    const w=guard?0:wind,q=guard?0:strike
    arm.rotation.set(-(z?k?.73:.53:k?.58:.356)+s*swingX*.41-(main?1.98*w+1.08*q:.28*lag)+(guard&&k?.4*wind-.86*strike:0)+hurt*.63,
     main?(k?-1:1)*(.61*w-.65*q):-.17*lag,s*(.157+hurt*.57+fall*.66+(main?.62*w:guard?.1*strike:.4*strike)))
    hands[k].rotation.x=z?-.18*lag:k?-arm.rotation.x-.12:-.28*w+.76*q
   })
+  if(!z){
+   // 先擺好劍與盾（固定在身體外側），手臂再伸過去握住。
+   const {sword,shield}=rig,arc=4*wind*strike*(guard?0:1),w=guard?0:wind,q=guard?0:strike
+   const hx=guard?-.56:-.5
+   sword.position.set(hx+w*(-.74-hx)+q*(-.24-hx)-.08*hurt-.1*fall-.1*arc,
+    .13+.67*w+.1*q+.05*hurt+.12*arc,.27-.33*w+.33*q-.1*swingX+.18*arc+(guard?-.08*strike:0))
+   sword.rotation.set(.5-1.05*w+.72*q-.12*swingX,0,.3+.35*w-.6*q+.15*hurt+.3*fall)
+   const push=guard?strike:0
+   shield.position.set((guard?.43:.4)-.14*push+.06*q+.07*hurt+.12*fall,
+    (guard?.24:.25)+.08*push+.03*hurt+.012*Math.sin(t*2.6),(guard?.62:.52)+.16*push+.03*swingX+.04*hurt)
+   shield.rotation.set(.03*Math.sin(t*2.1),.34-.3*push+.22*q+.1*hurt,-.05-.12*hurt-.12*fall)
+   reach(arms[0],grip.copy(sword.position))
+   reach(arms[1],grip.set(0,0,-.08).applyEuler(shield.rotation).add(shield.position))
+   hands.forEach(j=>j.rotation.set(0,0,0))
+  }
   if(rig.cape)rig.cape.rotation.x=.12+torso.rotation.x*.6+(walk?.2+.1*Math.sin(phase*2):.035*Math.sin(t*2.2))+.45*lag-.3*wind-fall*.1
   if(choke){
    const pulse=.07*Math.sin(t*3.4)+(walk?.05*Math.sin(phase*2):0)

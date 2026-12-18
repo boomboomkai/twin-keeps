@@ -2,11 +2,11 @@ import * as T from '../vendor/three.module.min.js'
 import {buildCharacter,SIZE} from '../js/models.js'
 const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
 const options={
- kind:{both:'兩隻一起',marksman:'火槍手',necro:'喚骨師',kingdom:'王國全員',undead:'亡者全員'},
+ kind:{both:'三隻一起',gunner:'連環銃兵',highnecro:'冥喚大師',skeleton:'骷髏兵',kingdom:'王國全員',undead:'亡者全員'},
  clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'},
  team:{blue:'藍隊',red:'紅隊'}
 }
-const cast={both:['marksman','necro'],kingdom:['footman','guardian','marksman'],undead:['zombie','choker','necro']}
+const cast={both:['gunner','highnecro','skeleton'],kingdom:['footman','marksman','guardian','gunner'],undead:['zombie','necro','skeleton','choker','highnecro']}
 const state={kind:'both',clip:'auto',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
@@ -51,7 +51,7 @@ function resize(){
   camera.setViewOffset(w,h,w/2-box.x-box.width/2,h/2-box.y-box.height/2,w,h)
   camera.position.set(0,36*.74,36*.673);camera.lookAt(0,0,0)
  }else{
-  const dist=Math.max(4.6,[4.2,7.1,8.6][(cast[state.kind]?.length||1)-1]*h/w)/zoom
+  const dist=Math.max(4.6,(cast[state.kind]?cast[state.kind].length>3?10.2:8.6:4.4)*h/w)/zoom
   camera.position.set(0,1+dist*.255,dist*.967);camera.lookAt(0,1,0)
  }
  camera.updateProjectionMatrix()
@@ -67,13 +67,16 @@ function rebuild(){
  units.clear();actors=[]
  const list=cast[state.kind]||[state.kind],both=list.length>1
  for(const kind of list){
-  const n=list.indexOf(kind),dead=/zombie|choker|necro/.test(kind),side=dead?1:-1
-  const spot=both?n-(list.length-1)/2:0,row=list.length>2?n:0
+  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton/.test(kind),side=dead?1:-1
+  const same=list.filter(k=>/zombie|choker|necro|skeleton/.test(k)===dead),row=same.indexOf(kind)
+  // 超過三隻時前後交錯，避免互相擋住。
+  const crowd=list.length>3,spot=both?n-(list.length-1)/2:0
   for(let i=0;i<(game?6:1);i++){
    const actor=buildCharacter(kind,'A',state.team),g=actor.group
    actors.push({...actor,side,i,row});units.add(g)
    g.rotation.y=game?-side*Math.PI/2:-spot*.22
-   g.position.x=spot*(list.length>2?1.72:2.36)
+   g.position.x=spot*(crowd?4.5/(list.length-1):1.72)
+   g.position.z=crowd?(n%2?-.6:.5):0
    g.scale.setScalar(SIZE[kind])
    if(game){g.scale.multiplyScalar(/zombie|choker/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
   }
@@ -90,7 +93,7 @@ function draw(){
  }
  world.rotation.y=game?0:angle
  for(const {group,update,side,i,row} of actors){
-  if(game)group.position.x=side*((state.kind==='both'?2.1:-.87-row*-3.7)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
+  if(game)group.position.x=side*(((state.kind==='both'?2.1:-.87)+row*3.7)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
   update(game?'walk':anim,game?time+i*.137:t)
  }
  renderer.render(scene,camera)
