@@ -9,7 +9,9 @@ const LOOKS={
   footman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
   guardian:{variant:'A',scale:.78*SIZE.guardian,walk:1.55,contact:.62,top:2.75},
   zombie:{variant:'A',scale:.88,walk:1.45,contact:.62,top:2.2},
-  choker:{variant:'A',scale:.88*SIZE.choker,walk:1.6,contact:.62,top:2.35}
+  choker:{variant:'A',scale:.88*SIZE.choker,walk:1.6,contact:.62,top:2.35},
+  marksman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.45},
+  necro:{variant:'A',scale:.8,walk:1.2,contact:.62,top:2.7}
 }
 const MAX=160, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7
