@@ -42,9 +42,11 @@ export function buildCharacter(kind,variant='A',team='blue'){
   form(j,c?light:gold,0,y,d+.008,s*.46,s*.92,.024,8,[[-.5,0],[0,1],[.5,0]])
  }
  form(torso,cloth,0,.28,0,.32,.82,.235,N,[[-.5,1],[-.18,.84],[.3,1],[.5,.72]])
- bar(hips,z?0xc88c50:leather,0,.115,0,.317,.112,.254,.04,8)
- bar(hips,gold,0,.115,.268,.08,.103,.025)
- const swing=joint(hips,.32,.13,.17)
+ // 腰帶跟著上半身轉動，腰側小包另外擺動。
+ const belt=joint(torso);rig.belt=belt
+ bar(belt,z?0xc88c50:leather,0,.115,0,.317,.112,.254,.04,8)
+ bar(belt,gold,0,.115,.268,.08,.103,.025)
+ const swing=joint(belt,.32,.13,.17);rig.swing=swing
  form(swing,z?light:leather,0,-.119,0,.102,.206,.082,5)
  bar(swing,z?dark:gold,0,-.054,0,.11,.05,.09,0,6)
  if(z){
@@ -130,7 +132,10 @@ export function buildCharacter(kind,variant='A',team='blue'){
   torso.position.y=.022*Math.sin(t*Math.PI*2/2.4)-.067*wind-.047*swingX**2
   torso.rotation.set((z?.244:0)+.36*strike-.19*wind-.48*hurt,-.78*wind+.85*strike+.128*swingX,(z?.11:0)+swingX*(z?.177:.059))
   head.rotation.set((z?-.181:0)+.055*Math.sin(t*3)-.17*hurt,-torso.rotation.y*.56,(z?.13:0)+.05*Math.sin(t*2))
-  swing.rotation.x=.23*Math.sin(t*4)+.41*lag
+  belt.position.y=walk?.014*Math.cos(phase*2):.006*Math.sin(t*Math.PI*2/2.4+.7)
+  belt.rotation.z=walk?-.07*swingX:0
+  swing.rotation.x=-torso.rotation.x*.7+(walk?.42*Math.sin(phase*2-.8):.2*Math.sin(t*4))-.75*strike+.6*lag-.5*hurt
+  swing.rotation.z=.1+(walk?.2*Math.cos(phase-.6):.06*Math.sin(t*3))+.45*lag+.3*hurt
   mat.emissive.setRGB(1,.62,.47).multiplyScalar(h>=0&&h<.145?1.45:0)
   legs.forEach((leg,k)=>{
    const s=k?1:-1, lift=walk?Math.max(0,s*Math.cos(phase)):0
