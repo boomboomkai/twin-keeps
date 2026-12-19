@@ -2,19 +2,20 @@ import * as T from '../vendor/three.module.min.js'
 import {RANGED,reacher} from './models_ranged.js'
 import {HEAVY} from './models_heavy.js'
 import {KNIGHTS} from './models_knights.js'
+import {BEASTS} from './models_beasts.js'
 import {deathOf} from './models_death.js'
 
-const SPECIAL={...RANGED,...HEAVY,...KNIGHTS}
+const SPECIAL={...RANGED,...HEAVY,...KNIGHTS,...BEASTS}
 
 // 升級兵種比基本兵種大一號。
-export const SIZE={footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,gunner:1.1,necro:1,highnecro:1.14,skeleton:.84,mortar:1,plague:1.24,crusader:1.1,vampire:1.04,paladin:1.2,vamplord:1.14}
+export const SIZE={footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,gunner:1.1,necro:1,highnecro:1.14,skeleton:.84,mortar:1,plague:1.24,crusader:1.1,vampire:1.04,paladin:1.2,vamplord:1.14,griffin:1.12,banshee:1.08,golem:1.32}
 // 每個關節合併成一份頂點色網格，座標正面朝向 +Z。
 export function buildCharacter(kind,variant='A',team='blue'){
  const guard=kind==='guardian',choke=kind==='choker',z=kind==='zombie'||choke, b=variant==='B', c=variant==='C', a=!b&&!c
  const gold=b?0xe5a24b:0xffc04d, metal=b?0x53667c:c?0xb9a2ed:0x91adc6
  const dark=0x302033, leather=0x713d32, bone=0xffedbe
  const skin=choke?0x62b08c:z?(b?0x779945:c?0x42bc98:0x97cb68):0xffb478
- const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:choke||kind==='plague'?0xd9ff3d:kind==='highnecro'?0xff8df2:/^vamp/.test(kind)?0xff4d68:/necro|skeleton/.test(kind)?0xc98aff:0xffed52,mist=/marksman|gunner|mortar/.test(kind)?0xe9e2d2:0xa9e05c
+ const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:kind==='banshee'?0x8dffe6:kind==='golem'?0xffa23a:choke||kind==='plague'?0xd9ff3d:kind==='highnecro'?0xff8df2:/^vamp/.test(kind)?0xff4d68:/necro|skeleton/.test(kind)?0xc98aff:0xffed52,mist=/marksman|gunner|mortar/.test(kind)?0xe9e2d2:kind==='banshee'?0xe2fff7:0xa9e05c
  const group=new T.Group(), batches=new Map(), mat=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.76})
  const glow=new T.MeshBasicMaterial({vertexColors:true})
  function joint(parent,x=0,y=0,d=0){
@@ -49,7 +50,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
   }
   form(j,c?light:gold,0,y,d+.008,s*.46,s*.92,.024,8,[[-.5,0],[0,1],[.5,0]])
  }
- const pose=SPECIAL[kind]?.({kind,T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,mist,straight,tip})
+ const pose=SPECIAL[kind]?.({kind,T,group,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,mist,straight,tip})
  if(!pose)melee()
  function melee(){
  form(torso,cloth,0,.28,0,.32,.82,.235,N,[[-.5,1],[-.18,.84],[.3,1],[.5,.72]])

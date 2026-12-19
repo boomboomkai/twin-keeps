@@ -2,12 +2,12 @@ import * as T from '../vendor/three.module.min.js'
 import {buildCharacter,SIZE} from '../js/models.js'
 const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
 const options={
- kind:{kingdom:'王國全員',undead:'亡者全員',footman:'劍盾兵',guardian:'鐵壁衛士',marksman:'火槍手',gunner:'連環銃兵',mortar:'臼炮兵',crusader:'聖錘騎士',paladin:'曙光聖騎',zombie:'墓園殭屍',choker:'毒霧屍',plague:'腐沼巨屍',necro:'喚骨師',highnecro:'冥喚大師',skeleton:'骷髏兵',vampire:'血衣獵手',vamplord:'血衣伯爵'},
+ kind:{trio:'三隻一起',kingdom:'王國全員',undead:'亡者全員',footman:'劍盾兵',guardian:'鐵壁衛士',marksman:'火槍手',gunner:'連環銃兵',mortar:'臼炮兵',crusader:'聖錘騎士',paladin:'曙光聖騎',griffin:'天翼騎士',zombie:'墓園殭屍',choker:'毒霧屍',plague:'腐沼巨屍',necro:'喚骨師',highnecro:'冥喚大師',skeleton:'骷髏兵',vampire:'血衣獵手',vamplord:'血衣伯爵',banshee:'哀鳴幽靈',golem:'縫合巨像'},
  clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'},
  team:{blue:'藍隊',red:'紅隊'}
 }
-const cast={kingdom:['footman','marksman','mortar','guardian','gunner','crusader','paladin'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire','vamplord']}
-const state={kind:'kingdom',clip:'death',team:'blue'}
+const cast={trio:['griffin','banshee','golem'],kingdom:['footman','marksman','mortar','guardian','gunner','crusader','paladin','griffin'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire','vamplord','banshee','golem']}
+const state={kind:'trio',clip:'auto',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -51,7 +51,7 @@ function resize(){
   camera.setViewOffset(w,h,w/2-box.x-box.width/2,h/2-box.y-box.height/2,w,h)
   camera.position.set(0,36*.74,36*.673);camera.lookAt(0,0,0)
  }else{
-  const dist=Math.max(4.6,(cast[state.kind]?cast[state.kind].length>3?10.2:8.6:4.4)*h/w)/zoom
+  const dist=Math.max(4.6,(cast[state.kind]?cast[state.kind].length>3?10.8:9.4:/griffin|golem/.test(state.kind)?6.2:4.4)*h/w)/zoom
   camera.position.set(0,1+dist*.255,dist*.967);camera.lookAt(0,1,0)
  }
  camera.updateProjectionMatrix()
@@ -67,18 +67,18 @@ function rebuild(){
  units.clear();actors=[]
  const list=cast[state.kind]||[state.kind],both=list.length>1
  for(const kind of list){
-  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vamp/.test(kind),side=dead?1:-1
-  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vamp/.test(k)===dead),row=same.indexOf(kind)
+  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vamp|banshee|golem/.test(kind),side=dead?1:-1
+  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vamp|banshee|golem/.test(k)===dead),row=same.indexOf(kind)
   // 超過三隻時前後交錯，避免互相擋住。
   const crowd=list.length>3,spot=both?n-(list.length-1)/2:0
   for(let i=0;i<(game?6:1);i++){
    const actor=buildCharacter(kind,'A',state.team),g=actor.group
    actors.push({...actor,side,i,row});units.add(g)
    g.rotation.y=game?-side*Math.PI/2:-spot*.22
-   g.position.x=spot*(crowd?(list.length>7?5.8:list.length>5?5.2:4.5)/(list.length-1):1.72)
+   g.position.x=spot*(crowd?(list.length>7?5.8:list.length>5?5.2:4.5)/(list.length-1):2.05)+(list.length===3&&kind==='golem'?.25:0)
    g.position.z=crowd?(n%2?-.6:.5):0
    g.scale.setScalar(SIZE[kind])
-   if(game){g.scale.multiplyScalar(/zombie|choker|plague|vamp/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
+   if(game){g.scale.multiplyScalar(/zombie|choker|plague|vamp|golem/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
   }
  }
  resize();draw()

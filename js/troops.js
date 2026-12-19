@@ -4,10 +4,11 @@ import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
 import {AIR} from './models_death.js'
 
-// 已核准造型的兵種；其他兵種仍用 view.js 的方塊人。
+// 全部兵種的戰場設定。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
 // back：畫面上往自己陣營退後的距離，避免大體型貼身時把敵人包進身體。
 // sink：倒下後沉入地面的深度；跪著的兵種比較高，要沉得更深。
+// fly：飛行高度，倒下時會墜落到地面。
 const LOOKS={
   footman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
   guardian:{variant:'A',scale:.78*SIZE.guardian,walk:1.55,contact:.62,top:2.75,sink:2.1},
@@ -23,7 +24,10 @@ const LOOKS={
   crusader:{variant:'A',scale:.78*SIZE.crusader,walk:1.6,contact:.62,top:2.6,back:.3,sink:2.1},
   paladin:{variant:'A',scale:.78*SIZE.paladin,walk:1.6,contact:.62,top:2.75,back:.35},
   vampire:{variant:'A',scale:.84*SIZE.vampire,walk:1.5,contact:.62,top:2.35,back:.4,sink:1.3},
-  vamplord:{variant:'A',scale:.84*SIZE.vamplord,walk:1.5,contact:.62,top:2.6,back:.45}
+  vamplord:{variant:'A',scale:.84*SIZE.vamplord,walk:1.5,contact:.62,top:2.6,back:.45},
+  griffin:{variant:'A',scale:.8*SIZE.griffin,walk:1,contact:.62,top:2.75,sink:1.6,fly:1.15},
+  banshee:{variant:'A',scale:.84*SIZE.banshee,walk:1.1,contact:.62,top:2.6},
+  golem:{variant:'A',scale:.86*SIZE.golem,walk:1.25,contact:.62,top:2.35,back:.85,sink:1.4}
 }
 const MAX=160, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7
@@ -92,8 +96,7 @@ export class Troops {
     this.plain=new T.Color(1,1,1)
     this.flash=new T.Color(5,4.6,4)
   }
-  has(kind){return kind in LOOKS}
-  top(kind){return LOOKS[kind].top*LOOKS[kind].scale}
+  top(kind){return LOOKS[kind].top*LOOKS[kind].scale+(LOOKS[kind].fly||0)}
   reset(){for(const q of this.squads.values()){q.count=0;for(const p of q.parts)p.n=0}}
   upload(){for(const q of this.squads.values())q.upload()}
   // now 是戰場時間（含兩步之間的補間）；deadFor 是倒下後經過的秒數。
@@ -105,7 +108,7 @@ export class Troops {
     const x=e.px+(e.x-e.px)*alpha+(look.back||0)*(e.side?1:-1),z=e.pz+(e.z-e.pz)*alpha
     let clip='idle',t=now+e.id*.37
     const floor=deck(x)
-    let y=floor
+    let y=floor+(look.fly||0)*(deadFor<0?1:1-T.MathUtils.smoothstep(deadFor,0,.5)**2)
     if(deadFor>=0){
       clip='death';t=deadFor
       if(!AIR.has(e.type))y-=(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)

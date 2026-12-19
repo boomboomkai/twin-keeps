@@ -416,60 +416,17 @@ export class View {
     this.bar(e,x,top+.57,z-.69,2.37,e.remaining?1-e.remaining/e.duration:d.kind==='chest'?null:1-e.timer/(u?.spawn||d.cd))
   }
 
-  person(e,alpha,sink=0,deadFor=-1) {
-    if(this.troops.has(e.type)){
-      const fx=this.fx.get(e),dead=deadFor>=0
-      const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!dead&&fx?.flash>this.time,deadFor)
-      if(dead)return
-      this.put('round',0x8f874d,x,.027+floor,z,.95,.036,.85)
-      if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15)
-      return
-    }
-    const k=e.type,u=UNITS[k],p=this.put,fx=this.fx.get(e),dir=e.side?-1:1
-    const flash=fx?.flash>this.time,t=team[e.side],c=flash?0xffffff:t,a=flash?0xffffff:accent[k]
-    const size=k==='golem'?1.64:k==='skeleton' ? .77:clamp(.85+u.hp*.0005,.95,1.32)
-    const phase=this.time*10+e.id*1.73, moving=e.x!==e.px||e.z!==e.pz
-    const lunge=fx?.attack>this.time ? .34*Math.sin((fx.attack-this.time)*Math.PI/.26):0
-    const x=e.px+(e.x-e.px)*alpha+dir*lunge,z=e.pz+(e.z-e.pz)*alpha
-    const y=(u.air?1.7+.11*Math.sin(phase):moving ? .095*Math.abs(Math.sin(phase)):0)-sink*(u.air?4:2.6)
-    const s=size, slim=k==='skeleton' ? .32:.66
-    p('round',0x8f874d,x,.027,z,.78*s,.036,.68*s)
-    p(u.raise||u.slow?'cone':'box',c,x,y+.6*s,z,slim*s,(u.raise?1.35:.86)*s,slim*s)
-    p('round',a,x,y+1.21*s,z,.62*s,.54*s,.62*s)
-    p('box',0x422d33,x+dir*.287*s,y+1.23*s,z,.08*s,.12*s,.39*s)
-    if(k==='guardian'||k==='paladin'){
-      p('box',gold,x,y+1.53*s,z,.54*s,.23*s,.13*s)
-      p('box',a,x,y+.91*s,z,.67*s,.22*s,1.02*s)
-    }
-    if(u.lifesteal){
-      p('cone',a,x-dir*.32*s,y+.67*s,z,.88*s,1.21*s,.96*s,dir*-.29)
-      if(k==='vamplord')p('round',gold,x,y+1.48*s,z,.7*s,.16*s,.7*s)
-    }
-    if(k==='plague'||k==='choker'){
-      for(const j of [-1,1])p('gem',a,x-dir*.23*s,y+.95*s,z+j*.33*s,.36*s,.52*s,.34*s)
-    }
-    if(u.air){
-      for(const j of [-1,1])p('box',ivory,x,y+.89,z+j*.8,.74,.16,1.58,0,0,j*Math.sin(phase)*.65)
-      p('cone',gold,x+dir*.52,y+.72,z,.48,.69,.46,-dir*1.58)
-    }else if(u.raise||u.slow){
-      p('round',wood,x+dir*.44*s,y+.87*s,z+.25,.11,1.68*s,.11)
-      p('gem',a,x+dir*.44*s,y+1.77*s,z+.25,.46,.62,.46)
-    }else if(u.proj){
-      p('round',0x42404b,x+dir*.48*s,y+.77*s,z+.26,k==='marksman' ? .17:.43,1.34*s,k==='marksman' ? .17:.43,-dir*(k==='mortar' ? .75:1.5))
-    }else if(u.poison||k==='golem'){
-      for(const j of [-1,1])p('box',a,x+dir*.35*s,y+.73*s,z+j*.38*s,.72*s,.34*s,.31*s)
-    }else{
-      p('box',a,x+dir*.56*s,y+1*s,z-.26,.15*s,1.21*s,.16*s,-dir*(.45+lunge*2))
-      if(k!=='skeleton')p('round',u.bash?gold:c,x+dir*.27*s,y+.69*s,z+.38,.78*s,.18,.78*s,0,0,1.57)
-      if(u.bash)p('box',gold,x+dir*.77*s,y+1.48*s,z-.26,.48,.38,.38)
-    }
-    if(!sink&&e.hp<e.maxHp)this.bar(e,x,y+1.88*s,z,1.09*s)
+  person(e,alpha,deadFor=-1) {
+    const fx=this.fx.get(e),dead=deadFor>=0
+    const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!dead&&fx?.flash>this.time,deadFor)
+    if(dead)return
+    this.put('round',0x8f874d,x,.027+floor,z,.95,.036,.85)
+    if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15)
   }
   effect({type,entity:e}) {
     if(!e)return
     if(type==='death'){
-      const life=this.troops.has(e.type)?DEATH_TIME:.53
-      this.dead.push({e,life,end:this.time+life})
+      this.dead.push({e,end:this.time+DEATH_TIME})
     }
     if(type!=='hit'&&type!=='attack')return
     if(!this.fx.has(e))this.fx.set(e,{})
@@ -510,16 +467,16 @@ export class View {
     for(const e of s.buildings)if(Math.abs(e.x-this.x)<extent)this.buildingModel(e)
     for(const e of s.units)if(Math.abs(e.x-this.x)<extent)this.person(e,alpha)
     for(let i=this.dead.length-1;i>=0;i--){
-      const {e,end,life}=this.dead[i]
+      const {e,end}=this.dead[i]
       if(end<this.time)this.dead.splice(i,1)
-      else this.person(e,1,1-(end-this.time)/life,life-(end-this.time))
+      else this.person(e,1,DEATH_TIME-(end-this.time))
     }
     for(const a of s.projectiles){
       const mortar=a.a.type==='mortar'
       const r=mortar ? .36:a.type==='shell' ? .51:a.type==='orb' ? .41:.26
       // 臼炮的炮口在頭頂上方，炮彈從那裡出發再慢慢回到原本的彈道。
       const y=a.y+(mortar ? 1.1*Math.min(1,Math.hypot(a.tx-a.x,a.tz-a.z)/a.start):0)
-      p('gem',a.type==='shell'?0x442e2a:a.type==='orb'?0xb534ff:0xffd530,a.x,y,a.z,r,r,r)
+      p('gem',a.type==='shell'?0x442e2a:a.a.type==='banshee'?0x6ff5dc:a.type==='orb'?0xb534ff:0xffd530,a.x,y,a.z,r,r,r)
       p('bar',0xfff1a2,a.x,y+.12,a.z,r*.47,.14,r*.47)
     }
     for(const a of this.sparks)if(a.life>0){

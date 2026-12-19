@@ -262,6 +262,74 @@ const DEATH={
    dust.forEach((j,i)=>{const a=T01((e-.28)/.5),q=i*TAU/6;X.put(j,Math.sin(q)*(.3+.6*a),.08+.2*a,Math.cos(q)*(.3+.5*a),Math.sin(PI*a)*1.1)})
   }]
  },
+ // 天翼騎士：打轉墜落，羽毛炸開；騎士跌坐在一旁，頭上冒星星。
+ griffin(c){
+  const {rig,X,hips,torso,head,arms,legs,form,light,cloth}=c
+  const down=X.bits(14,(j,i)=>form(j,[0xfff3d6,cloth,0xe9d3a6][i%3],0,0,0,.075,.36,.014,4,[[-.5,.1],[-.1,1],[.3,.8],[.5,.1]]))
+  const stars=X.bits(4,(j,i)=>form(j,light,0,0,0,.06,.15,.045,4,gem),true)
+  return [e=>['hit',Math.min(.1,e)],e=>{
+   const k=X.s(e,0,.5),land=.5,f=T01((e-land)/.22)
+   hips.position.set(0,.98-.62*k*k+bounce(e,land,.1),0)
+   hips.rotation.set(.25*k*(1-f),TAU*k,.5*Math.sin(PI*k))
+   rig.wings.forEach((w,i)=>{const d=i?1:-1;w.rotation.set(.1*f,d*-.15*f,d*(1.15*k*(1-f)-.2*f+.12*shake(e,land,20,6)));w.children.forEach(o=>{if(!o.isMesh)o.rotation.z=d*(.4*k*(1-f)+.06*f)})})
+   rig.beast.rotation.set(.75*f,-.2*f,.35*f)
+   legs.forEach((l,i)=>l.rotation.set((i<2?-1.25:1.3)*k,0,0))
+   rig.tail.rotation.set(.1,.4,0)
+   const r=X.s(e,.34,.84)
+   torso.scale.setScalar(.74)
+   X.fly(torso,r,[.82,.34+bounce(e,.84,.1),.78],[-.1,.35,.06*Math.sin(e*5)],.6,[1,0,0],.74)
+   arms.forEach((a,i)=>a.rotation.set(-.2,0,(i?1:-1)*(.35+1.5*Math.sin(PI*r))))
+   head.rotation.set(.22*r,0,.2*Math.sin(e*5)*r)
+   X.fly(rig.staff,X.s(e,.12,.66),[-.95,.8,.55],[0,0,PI+.14+.2*shake(e,.66)],1,[0,0,1],.74)
+   rig.burst.scale.setScalar(.001)
+   down.forEach((j,i)=>{const a=T01((e-.42-i*.012)/1.15),q=i*2.4,w=Math.sqrt(a),R=.35+1.05*w*(.6+.1*(i%5));X.put(j,Math.sin(q)*R+.12*Math.sin(e*6+i),Math.max(.03,.5+3.6*a*(1-a)+.2*(1-a)-.5*a),Math.cos(q)*R,a>0?1-X.s(a,.85,1):0,1.2*Math.sin(e*5+i),i+e*2,1.1*Math.cos(e*4+i))})
+   stars.forEach((j,i)=>{const q=e*5+i*TAU/4,v=X.s(e,.84,.98)*(1-X.s(e,1.42,1.6));X.put(j,.82+Math.sin(q)*.38,1.5+.05*Math.sin(q*2),.78+Math.cos(q)*.38,v,0,q)})
+  }]
+ },
+ // 哀鳴幽靈：最後一聲尖叫把自己震碎，只剩披巾緩緩飄落。
+ banshee(c){
+  const {rig,X,hips,torso,head,arms,reach,T,form,bar,light,mist,cloth}=c
+  const shards=X.bits(18,(j,i)=>form(j,[light,mist,0x4fb3b4][i%3],0,0,0,.09+.03*(i%3),.34,.03,3,gem),true)
+  const rings=X.bits(3,j=>{for(let i=0;i<18;i++){const q=i*TAU/18;bar(j,i%2?mist:light,Math.sin(q),0,Math.cos(q),.1,.05,.06)}},true)
+  const veil=X.bits(1,j=>{form(j,cloth,0,0,0,.42,.05,.34,8,[[-.5,1],[.5,.7]]);form(j,gold,0,-.005,0,.435,.03,.355,8);for(let i=0;i<8;i++){const q=(i+.5)*TAU/8;form(j,cloth,Math.sin(q)*.47,-.02,Math.cos(q)*.39,.09,.18,.025,4,tip,-Math.sin(q)*1.5,Math.cos(q)*1.5)}})
+  const hand=new T.Vector3()
+  return [()=>['idle',0],e=>{
+   const T0=.48,k=X.s(e,0,.3),pop=e>=T0,j=.025*Math.sin(e*90)*k
+   hips.position.set(j,.84+.2*k,0);hips.scale.set(1+.14*k-j,1+.1*k,1+.14*k+j)
+   torso.rotation.set(-.2*k,0,j*2);head.rotation.set(-.28*k,0,j*3)
+   rig.mouth.scale.set(1+.5*k,1+2.2*k,1);rig.mouth.position.y=-.25-.03*k
+   arms.forEach((a,i)=>reach(a,hand.set((i?1:-1)*(.46-.02*k),.24+.5*k,.4-.1*k)))
+   if(pop)hips.scale.setScalar(.001)
+   rings.forEach((r,i)=>{const a=T01((e-.16-i*.16)/.55);X.put(r,0,1.35-.1*i,0,a>0&&a<1?(.3+1.5*a)*Math.min(1,(1-a)*4):0,.2*(i-1),a*2)})
+   shards.forEach((s,i)=>{const a=T01((e-T0)/(.85+.02*(i%5))),y=1-2*(i+.5)/18,q=i*2.4,r=Math.sqrt(1-y*y)*(.28+1.05*(1-(1-a)**2));X.put(s,Math.sin(q)*r,Math.max(.04,1.15+y*(.65+.25*a)+.35*a-1.5*a*a),Math.cos(q)*r,a>0?1.35*(1-X.s(a,.55,1)):0,a*6+i,i,a*7)})
+   const v=X.s(e,T0,1.3),w=1-v
+   X.put(veil[0],.3*Math.sin(e*5.5)*w,1.62-1.58*v+.25*Math.sin(PI*v),.12*Math.cos(e*4)*w,pop?1:0,.35*Math.cos(e*5.5)*w,e*1.2*w,.4*Math.cos(e*5.5)*w)
+  }]
+ },
+ // 縫合巨像：縫線一條條繃斷，手臂、頭依序掉落，最後滾出還在跳的火爐心臟。
+ golem(c){
+  const {rig,X,hips,torso,head,arms,legs,form,bar,light}=c
+  const threads=X.bits(12,(j,i)=>{bar(j,i%3?0x3b2430:gold,0,0,0,.02,.24,.02)})
+  const dust=X.bits(9,(j,i)=>form(j,i%2?0xd9c79c:0xb9a77d,0,0,0,.16,.28,.16,6,puff))
+  const heart=X.bits(1,j=>{form(j,light,0,0,0,.2,.36,.18,7,puff);for(const x of [-.09,.09])form(j,light,x,.14,0,.12,.2,.12,6,puff)},true)
+  const cage=X.bits(1,j=>{bar(j,0x66708a,0,0,0,.215,.05,.2,0,8);bar(j,0x66708a,0,0,.0,.05,.4,.2);for(const x of [-.08,.08])form(j,0x8b96ad,x,.28,-.02,.045,.16,.045,6,straight)})
+  return [e=>['hit',Math.min(.1,e)],e=>{
+   const sh=.03*Math.sin(e*70)*(1-X.s(e,.6,.9)),k=X.s(e,.62,.98)
+   hips.position.set(sh,.61-.28*k,-.1*k);hips.rotation.set(0,0,0)
+   torso.rotation.set(-.1-1.12*k+.04*shake(e,.98,24,7),.25*k,sh*2)
+   legs.forEach((l,i)=>l.rotation.set(-1.4*k,0,(i?1:-1)*.4*k))
+   rig.jaw.rotation.x=.5
+   X.fly(arms[0],X.s(e,.12,.5),[-1.12,.38+bounce(e,.5,.12),.3],[-1.35,.35,-.2],.3,[0,0,0])
+   X.fly(arms[1],X.s(e,.3,.7),[1.08,.22+bounce(e,.7,.12),.1],[-1.5,-.5,.3],.45,[0,0,0])
+   X.fly(head,X.s(e,.46,.96),[.5,.2+bounce(e,.96,.16),1],[-.12,.3,.3+.12*shake(e,.96,16,4)],.75,[1,0,0])
+   rig.core.scale.setScalar(e<.72?1+.3*Math.sin(e*30):.001)
+   const h=X.s(e,.72,1.08),beat=e>1.05?Math.max(0,Math.sin((e-1.05)*15))*(1-X.s(e,1.3,1.5)):0,glow=1-X.s(e,1.36,1.56)
+   const x=-.18*h,y=1.1-.9*h+.35*4*h*(1-h),z=.3+.72*h
+   X.put(heart[0],x,y,z,e>.72?(1+.28*beat)*Math.max(.001,glow):0,-.3+TAU*h,0,.2);X.put(cage[0],x,y,z,e>.72?1+.1*beat:0,-.3+TAU*h,0,.2)
+   threads.forEach((j,i)=>{const t0=[.12,.3,.46,.64][i%4],a=T01((e-t0)/.6),q=i*2.4,[px,py]=[[-.6,1.3],[.6,1.3],[0,1.6],[0,1]][i%4];X.put(j,px+Math.sin(q)*.7*a,Math.max(.03,py+1.5*a-2.7*a*a),.3+Math.cos(q)*.6*a,a>0?1.2*(1-X.s(a,.8,1)):0,a*8,i,a*9)})
+   dust.forEach((j,i)=>{const t0=[.48,.68,.92][i%3],a=T01((e-t0)/.5),[px,pz]=[[-1.1,.4],[1.05,.2],[0,-.2]][i%3],d=((i/3|0)-1);X.put(j,px+d*(.25+.45*a),.1+.25*a,pz+.2*a,a>0&&a<1?1.2*Math.sin(PI*a):0)})
+  }]
+ },
  // 血衣獵手：身體燒成紅色火星往上飄，空披風落地，細劍插在上面。
  vampire(c){
   const {rig,X,hips,torso,legs,form,light}=c
