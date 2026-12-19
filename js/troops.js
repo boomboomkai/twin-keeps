@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js'
-import {UNITS} from './data.js'
+import {UNITS,MAP} from './data.js'
 import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
 import {AIR} from './models_death.js'
@@ -32,8 +32,8 @@ const LOOKS={
 const MAX=160, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7
 const clamp=T.MathUtils.clamp
-// 木橋的橋面比地面高，上橋的人與貼地效果要跟著墊高。
-const deck=x=>.17*(1-T.MathUtils.smoothstep(Math.abs(x),3.45,3.85))
+// 木橋的橋面和主城的石台比地面高，站上去的人與貼地效果要跟著墊高。
+const deck=(x,z)=>.17*(1-T.MathUtils.smoothstep(Math.abs(x),3.45,3.85))+.45*(1-T.MathUtils.smoothstep(Math.hypot(Math.abs(x)-MAP.castleX,z),3.25,3.6))
 
 // 每個兵種＋隊伍一套骨架，逐人擺好姿勢後寫入共用的實例網格。
 class Squad {
@@ -107,7 +107,7 @@ export class Troops {
     const look=squad.look,cd=UNITS[e.type].cd
     const x=e.px+(e.x-e.px)*alpha+(look.back||0)*(e.side?1:-1),z=e.pz+(e.z-e.pz)*alpha
     let clip='idle',t=now+e.id*.37
-    const floor=deck(x)
+    const floor=deck(x,z)
     let y=floor+(look.fly||0)*(deadFor<0?1:1-T.MathUtils.smoothstep(deadFor,0,.5)**2)
     if(deadFor>=0){
       clip='death';t=deadFor

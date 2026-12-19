@@ -177,6 +177,7 @@ export class Sim {
       p.y=p.lob?1+Math.sin(Math.PI*l/p.start)*Math.min(9,p.start*.36):p.y+((t.air?3:.8)-p.y)*step/l
       return true
     }
+    if(p.lob)this.emit('blast',{x:p.tx,z:p.tz})
     if(!d.splash)this.strike(a,t,d)
     else for(const group of [this.units,this.buildings,this.castles])for(const b of group){
       if(b.side!==a.side && (b.x-p.tx)**2+(b.z-p.tz)**2<=(d.splash+(U[b.type]?0:b.r))**2)this.strike(a,b,d)

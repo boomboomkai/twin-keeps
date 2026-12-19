@@ -2,14 +2,17 @@ import {Sim,DT} from './sim.js'
 import {AI} from './ai.js'
 import {View} from './view.js'
 import {UI} from './ui.js'
-import {MAP} from './data.js'
+import {MAP,RULES} from './data.js'
+import {Music} from './music.js'
+import {Sound} from './sound.js'
 
 const flags=new URLSearchParams(location.search)
 const auto=flags.get('auto')==='1'
 const sim=new Sim()
 const view=new View(document.querySelector('#scene'),sim,e=>ui.tap(e))
 const ui=new UI(sim,view,start)
-let bots=[], accumulator=0, round=0
+const music=new Music(document.querySelectorAll('.sound')),sound=new Sound(music,view)
+let bots=[], accumulator=0, round=0, danger=false
 function start(blue,red,level){
   sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0])
   bots=(auto?[0,1]:[1]).map(side=>new AI(sim,side,level))
@@ -19,11 +22,19 @@ function start(blue,red,level){
 let last=performance.now(),sample=last,frames=0
 const meter=document.createElement('output')
 if(flags.get('debug')==='1'){
-  window.__game={sim,view,ui}
+  window.__game={sim,view,ui,music,sound}
   meter.style.cssText='position:fixed;left:8px;top:21%;background:#20150cba;color:white;padding:4px;font-size:12px;pointer-events:none;z-index:10'
   document.body.append(meter)
 }
 if(auto)start('kingdom','undead','普通')
+// 依戰況選曲：任一座主城剩三成血就換成緊張的曲子，直到這一局結束。
+function score(){
+  if(ui.menu)return 'menu'
+  if(sim.winner===0)return 'victory'
+  if(sim.winner===1)return 'defeat'
+  danger||=sim.castles.some(c=>c.hp<RULES.castleHp*.3)
+  return danger?'battle_danger':'battle_'+sim.races[0]
+}
 function frame(now){
   const dt=Math.min(.5,(now-last)/1000)
   last=now
@@ -31,6 +42,8 @@ function frame(now){
   if(!ui.menu){
     if(round!==sim.round){
       round=sim.round
+      danger=false
+      sound.horn()
       accumulator=0
       view.jump(-MAP.castleX)
     }
@@ -41,7 +54,8 @@ function frame(now){
       sim.step()
       accumulator-=DT
     }
-    view.render(Math.min(1,accumulator/DT),playing?dt:0,sim.events)
+    view.render(Math.min(1,accumulator/DT),playing||(sim.winner!==null&&!ui.paused)?dt:0,sim.events)
+    sound.hear(sim.events)
     sim.events.length=0
     ui.update()
     frames++
@@ -52,6 +66,7 @@ function frame(now){
       frames=0
     }
   }else sample=now
+  music.play(score(),ui.menu||sim.winner!==null||!ui.paused?1:.35)
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

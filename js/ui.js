@@ -190,8 +190,13 @@ export class UI {
     const s=this.sim
     if(s.winner!==null) {
       const modal=$('result')
-      if(!modal.open){
+      // 先把鏡頭移到倒下的主城，看完倒塌再跳結算。
+      if(this.endAt==null){
+        this.endAt=performance.now()+(s.winner<0?300:2500)
         this.clear()
+        if(s.winner>=0)this.view.jump(s.castles[1-s.winner].x)
+      }
+      if(!modal.open&&performance.now()>=this.endAt){
         write(modal.querySelector('small'),s.wins.some(w=>w>=R.winsNeeded)?'對戰結束':'第 '+s.round+' 局結束')
         write(modal.querySelector('h2'),s.winner===-1?'平手，再戰一局':s.winner===0?'我方勝利':'敵方勝利')
         write(modal.querySelector('p'),`我方　${s.wins[0]}　比　${s.wins[1]}　敵方`)
@@ -199,6 +204,7 @@ export class UI {
       }
       return
     }
+    this.endAt=null
     write($('speed'),this.speed+'×')
     write($('pause'),this.paused?'繼續':'暫停')
     if(this.selected)this.status()

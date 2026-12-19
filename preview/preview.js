@@ -1,13 +1,18 @@
 import * as T from '../vendor/three.module.min.js'
 import {buildCharacter,SIZE} from '../js/models.js'
+import {buildBuilding,BUILD_LENGTH} from '../js/models_buildings.js'
 const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
-const options={
+const soldiers={
  kind:{trio:'三隻一起',kingdom:'王國全員',undead:'亡者全員',footman:'劍盾兵',guardian:'鐵壁衛士',marksman:'火槍手',gunner:'連環銃兵',mortar:'臼炮兵',crusader:'聖錘騎士',paladin:'曙光聖騎',griffin:'天翼騎士',zombie:'墓園殭屍',choker:'毒霧屍',plague:'腐沼巨屍',necro:'喚骨師',highnecro:'冥喚大師',skeleton:'骷髏兵',vampire:'血衣獵手',vamplord:'血衣伯爵',banshee:'哀鳴幽靈',golem:'縫合巨像'},
- clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'},
- team:{blue:'藍隊',red:'紅隊'}
+ clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'}
 }
-const cast={trio:['griffin','banshee','golem'],kingdom:['footman','marksman','mortar','guardian','gunner','crusader','paladin','griffin'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire','vamplord','banshee','golem']}
-const state={kind:'trio',clip:'auto',team:'blue'}
+const houses={
+ kind:{human:'王國新 8 棟',ghost:'亡者新 9 棟',both:'兩座主城',castle_k:'曙光主城',b_foot:'劍盾營',b_guard:'鐵壁堡',k_tower:'弩箭塔',b_marks:'火槍靶場',b_gun:'連環銃坊',b_mortar:'臼炮工坊',b_crus:'聖錘會館',b_pala:'曙光聖殿',b_griff:'天翼棲所',k_cannon:'攻城巨炮',chest:'王國金庫',castle_u:'永夜主城',d_zombie:'荒墳',d_choke:'毒霧墓地',d_tower:'魂火塔',d_plague:'腐沼祭壇',d_necro:'喚骨祠',d_hnecro:'冥喚塔',d_vamp:'血月酒窖',d_vlord:'血月莊園',d_bansh:'哀鳴迴廊',d_golem:'縫合工坊',d_skulls:'骸骨祭台',chest_u:'亡者金庫'},
+ clip:{idle:'待機',work:'出兵',build:'建造',hit:'受擊',fall:'倒塌',auto:'自動輪播'}
+}
+const options={set:{unit:'兵種',house:'建築'},kind:null,clip:null,team:{blue:'藍隊',red:'紅隊'}}
+const cast={both:['castle_k','castle_u'],human:['b_marks','b_mortar','b_crus','b_gun','k_cannon','b_pala','b_griff','chest'],ghost:['d_necro','d_plague','d_vamp','d_hnecro','d_skulls','d_vlord','d_golem','d_bansh','chest_u'],trio:['griffin','banshee','golem'],kingdom:['footman','marksman','mortar','guardian','gunner','crusader','paladin','griffin'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire','vamplord','banshee','golem']}
+const state={set:q.get('set')==='unit'?'unit':'house',kind:'both',clip:'auto',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -49,7 +54,12 @@ function resize(){
  renderer.setSize(w,h,false);camera.clearViewOffset();camera.aspect=w/h
  if(game){
   camera.setViewOffset(w,h,w/2-box.x-box.width/2,h/2-box.y-box.height/2,w,h)
-  camera.position.set(0,36*.74,36*.673);camera.lookAt(0,0,0)
+  // 建築較高，鏡頭略退後才裝得下。
+  const far=state.set==='house'?(state.kind==='both'?1.36:1.14):1,z=state.set==='house'?-1.2:0
+  camera.position.set(0,36*.74*far,36*.673*far+z);camera.lookAt(0,0,z)
+ }else if(state.set==='house'){
+  const dist=Math.max(7.8,6.9*h/w)/zoom
+  camera.position.set(0,1.25+dist*.36,dist*.93);camera.lookAt(0,1.25,0)
  }else{
   const dist=Math.max(4.6,(cast[state.kind]?cast[state.kind].length>3?10.8:9.4:/griffin|golem/.test(state.kind)?6.2:4.4)*h/w)/zoom
   camera.position.set(0,1+dist*.255,dist*.967);camera.lookAt(0,1,0)
@@ -66,7 +76,8 @@ function rebuild(){
  units.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
  units.clear();actors=[]
  const list=cast[state.kind]||[state.kind],both=list.length>1
- for(const kind of list){
+ if(state.set==='house')houseScene(list)
+ else for(const kind of list){
   const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vamp|banshee|golem/.test(kind),side=dead?1:-1
   const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vamp|banshee|golem/.test(k)===dead),row=same.indexOf(kind)
   // 超過三隻時前後交錯，避免互相擋住。
@@ -83,7 +94,28 @@ function rebuild(){
  }
  resize();draw()
 }
+ // 建築：轉台上主城縮小陳列；遊戲視角用真實大小，並放幾隻兵比大小。
+function houseScene(list){
+ const big=k=>k.startsWith('castle'),pair=list.length===2,small=list.filter(k=>!big(k))
+ for(const kind of list){
+  const actor=buildBuilding(kind,state.team),g=actor.group,n=small.indexOf(kind),c=big(kind)
+  actors.push({...actor,house:true});units.add(g)
+  if(game){
+   if(pair)g.position.set(0,0,kind==='castle_k'?-6.6:6.6)
+   else if(list.length===1)g.position.set(0,0,c?-6.6:-4.6)
+   else g.position.set((n%3-1)*3.2,0,[4.6,-4.6,-8][n/3|0])
+  }else if(pair){g.scale.setScalar(.36);g.position.x=kind==='castle_k'?-1.27:1.27}
+  else if(list.length===1)g.scale.setScalar(c?.66:.94)
+  // 後排放高的、前排放矮的，排成三列。
+  else{g.scale.setScalar(.42);g.position.set((n%3-1)*1.36+(list.length===8&&n>5?.68:0),0,1.42-(n/3|0)*1.42)}
+ }
+ if(game)for(const kind of list.some(k=>k.startsWith('d_')||k.endsWith('_u'))?['zombie','necro','golem']:['footman','marksman','griffin']){
+  const actor=buildCharacter(kind,'A',state.team),i=actors.filter(a=>!a.house).length
+  actor.group.scale.setScalar(SIZE[kind]*.82);actor.group.rotation.y=Math.PI/2;units.add(actor.group);actors.push({...actor,walker:true,i})
+ }
+}
 function draw(){
+ if(state.set==='house')return drawHouses()
  const clips=['idle','walk','attack','hit','death'],lengths=[2.4,3.72,3.3,2.2,2.46]
  let anim=state.clip,t=time
  if(anim==='auto'){
@@ -98,9 +130,25 @@ function draw(){
  }
  renderer.render(scene,camera)
 }
-for(const [key,choices] of Object.entries(options)){
- if(Object.hasOwn(choices,q.get(key)))state[key]=q.get(key)
- const row=$('#'+key)
+function drawHouses(){
+ let anim=state.clip,t=time
+ if(anim==='auto'){
+  const order=[['build',3.4],['idle',3],['work',4.4],['hit',1.1],['fall',BUILD_LENGTH.fall]]
+  t%=14.5
+  let i=0
+  while(i<4&&t>=order[i][1])t-=order[i++][1]
+  anim=order[i][0]
+ }
+ world.rotation.y=game?0:angle
+ for(const a of actors){
+  if(a.house)a.update(anim,t)
+  else{a.group.position.set((time*1.1+a.i*2.4+6)%12-6,0,(a.i-1)*1.1);a.update('walk',time+a.i*.3)}
+ }
+ renderer.render(scene,camera)
+}
+function menu(key){
+ const choices=options[key],row=$('#'+key)
+ row.textContent=''
  let chips=row
  if(key==='kind'){chips=document.createElement('p');}
  for(const [id,label] of Object.entries(choices)){
@@ -111,13 +159,21 @@ for(const [key,choices] of Object.entries(options)){
   button.onclick=()=>{
    state[key]=id
    for(const item of row.querySelectorAll('button'))item.setAttribute('aria-pressed',item===button)
-   if(key==='clip'){game=false;time=0}
+   if(key==='set'){pick();menu('kind');menu('clip');game=false;time=0;zoom=1;angle=0}
+   if(key==='clip'){if(state.set==='unit')game=false;time=0}
    if(key==='kind'){zoom=1;angle=0}
    rebuild()
   }
  }
  if(chips!==row)row.append(chips)
 }
+function pick(){
+ Object.assign(options,state.set==='house'?houses:soldiers)
+ state.kind=Object.keys(options.kind)[0];state.clip='auto'
+}
+pick()
+for(const key of ['kind','clip','team'])if(Object.hasOwn(options[key],q.get(key)))state[key]=q.get(key)
+for(const key of Object.keys(options))menu(key)
 $('#view').onclick=()=>{game=!game;rebuild()}
 const points=new Map()
 function gap(){const [x,y]=points.values();return Math.hypot(x.clientX-y.clientX,x.clientY-y.clientY)}

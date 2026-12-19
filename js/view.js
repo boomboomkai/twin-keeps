@@ -2,17 +2,10 @@ import * as T from '../vendor/three.module.min.js'
 import { MAP as M, UNITS, BUILDINGS } from './data.js'
 import { DT } from './sim.js'
 import { Troops, DEATH_TIME } from './troops.js'
+import { Houses, FALL_TIME } from './houses.js'
 
 const clamp = T.MathUtils.clamp
-const team = [0x2071cd,0xd63c31], tile = [0x284799,0x9c2935]
-const gold = 0xffc458, ivory = 0xffedbe, wood = 0x804528
-const accent = {
-  footman:0xe9e0cd, guardian:0x96e5ec, marksman:0x854928, gunner:0xeeb846,
-  mortar:0x57565a, crusader:0xffec93, paladin:0xffb01e, griffin:0xffdd88,
-  zombie:0x90b452, choker:0x6ca02b, plague:0xcfea30, necro:0x933daa,
-  highnecro:0xdc66fb, skeleton:ivory, vampire:0x4c2848, vamplord:0x331633,
-  banshee:0x88fbe1, golem:0xb26857
-}
+const gold = 0xffc458, wood = 0x804528
 
 // 每種幾何形狀共用一批實例，固定地景只上傳一次。
 class Parts {
@@ -23,10 +16,9 @@ class Parts {
     const lit = new T.MeshLambertMaterial()
     const flat = new T.MeshBasicMaterial()
     for (const [key,geometry,count] of [
-      ['box',new T.BoxGeometry(),fixed?2200:6500],
+      ['box',new T.BoxGeometry(),2200],
       ['round',new T.CylinderGeometry(.5,.5,1,8),1600],
       ['cone',new T.ConeGeometry(.5,1,7),1200],
-      ['roof',new T.ConeGeometry(.707,1,4).rotateY(Math.PI/4),240],
       ['gem',new T.IcosahedronGeometry(.5),1600],
       ['bar',new T.BoxGeometry(),3000]
     ]) {
@@ -197,6 +189,9 @@ export class View {
     this.parts=new Parts(this.scene,false)
     this.put=this.parts.put.bind(this.parts)
     this.troops=new Troops(this.scene,!this.low)
+    this.houses=new Houses(this.scene,!this.low)
+    this.ruins=[]
+    this.paid=[-9,-9]
     this.time=0
     this.shake=0
     this.fx=new WeakMap()
@@ -329,93 +324,14 @@ export class View {
       this.put('bar',gold,x+(len-w)/2,y+.04,z+.23,len,.04,.1)
     }
   }
-  flag(e,x,y,z) {
-    const p=this.put,dir=e.side?-1:1
-    p('round',wood,x,y+.7,z,.085,1.5,.085)
-    p('gem',gold,x,y+1.52,z,.21,.25,.21)
-    p('box',team[e.side],x+dir*.53,y+1.04,z,1.05,.65,.09)
-    p('box',gold,x+dir*.48,y+1.05,z,.27,.27,.12,.75)
+  house(e,alpha,deadFor=-1) {
+    const h=this.houses,kind=h.kind(e,this.sim.races),fx=this.fx.get(e),d=BUILDINGS[e.type]
+    if(deadFor<0&&e.hp<=0)return
+    const top=h.add(e,kind,fx,this.sim.time+(alpha-1)*DT,alpha,deadFor<0&&fx?.flash>this.time,deadFor,this.paid[e.side])
+    if(deadFor>=0)return
+    if(!d)this.bar(e,e.x,top+.35,e.z-.4,5)
+    else this.bar(e,e.x,top+.3,e.z-.3,2.37,e.remaining?1-e.remaining/e.duration:d.kind==='chest'?null:1-e.timer/(UNITS[d.unit]?.spawn||d.cd))
   }
-  castle(e) {
-    const {x,z,side}=e,p=this.put,dir=side?-1:1
-    const stone=this.fx.get(e)?.flash>this.time?0xffffff:0xeed2a1
-    p('round',0xb89064,x,.22,z,7,.44,7)
-    p('box',stone,x,1.35,z,4.9,2.4,4.9)
-    p('box',tile[side],x,2.48,z,5.1,.33,5.1)
-    p('box',stone,x,3,z,2.64,2.3,2.64)
-    p('roof',team[side],x,4.73,z,3.36,2.1,3.36)
-    for(const i of [-1,1])for(const j of [-1,1]){
-      const a=x+i*2.2,b=z+j*2.2
-      p('round',stone,a,1.6,b,1.83,3.2,1.83)
-      p('round',0xb18861,a,2.85,b,2.06,.42,2.06)
-      p('cone',tile[side],a,3.95,b,2.4,1.9,2.4)
-      p('gem',gold,a,4.94,b,.32,.43,.32)
-      p('box',0x593e38,a,2.15,b+.91,.24,.63,.08)
-    }
-    for(const i of [-1,0,1]){
-      p('box',stone,x+i*.9,2.8,z+2.29,.56,.6,.51)
-      p('box',stone,x+dir*2.29,2.8,z+i*.9,.51,.6,.56)
-    }
-    p('box',wood,x+dir*2.46,1.1,z,.15,2,1.64)
-    p('box',wood,x,1.1,z+2.46,1.64,2,.15)
-    p('box',gold,x,1.24,z+2.56,.57,.57,.1,.785)
-    this.flag(e,x,5.45,z)
-    this.bar(e,x,5.2,z-2.35,5)
-  }
-  buildingModel(e) {
-    const {x,z,side,type}=e,p=this.put,d=BUILDINGS[type],u=UNITS[d.unit]
-    const c=team[side], roof=tile[side], tone=accent[d.unit]||gold
-    const stone=this.fx.get(e)?.flash>this.time?0xffffff:type.startsWith('d_')?0x9e879e:0xf3d3a0
-    p('box',0x946848,x,.17,z,2.73,.34,2.73)
-    p('box',stone,x,.37,z,2.51,.18,2.51)
-    let top=2.95
-    if(e.remaining){
-      for(const i of [-1,1])for(const j of [-1,1]){
-        p('box',wood,x+i,1,z+j,.17,2,.17)
-        p('box',0xc88a48,x,1+j*.55,z+i,2.48,.24,.16)
-        p('box',0xc88a48,x+i,1+j*.55,z,.16,.24,2.48)
-      }
-      p('box',stone,x,.8,z,1.85,.8,1.85)
-      top=2
-    }else if(d.kind==='tower'){
-      p('round',stone,x,1.75,z,1.7,3,1.7)
-      p('round',roof,x,3,z,2.32,.54,2.32)
-      for(let i=0;i<8;i++)p('box',stone,x+Math.cos(i*.785)*.87,3.45,z+Math.sin(i*.785)*.87,.42,.57,.42)
-      p('gem',c,x,3.83,z,.8,1.5,.8)
-      top=4.15
-    }else if(d.kind==='chest'){
-      p('box',wood,x,.96,z,2.1,1.06,1.6)
-      p('box',gold,x,1.38,z,2.2,.26,1.7)
-      for(const i of [-1,1])p('box',gold,x+i*.73,1,z,.2,1.2,1.73)
-      p('gem',c,x,1.1,z+.85,.48,.53,.31)
-      top=1.65
-    }else if(d.skill==='cannon'){
-      p('round',wood,x,.78,z,2.09,.67,2.09)
-      p('round',0x384355,x,1.49,z,.95,2.5,.95,side?1:-1)
-      p('round',gold,x+(side?-.85:.85),2.03,z,1,.18,1,side?1:-1)
-      top=2.2
-    }else if(d.skill==='raise'){
-      for(let i=-1;i<=1;i++){
-        const h=i ? .94:1.73
-        p('gem',ivory,x+i*.66,h,z,1.34,1.32,1.3)
-        for(const j of [-1,1])p('box',0x392441,x+i*.66+j*.22,h,z+.52,.24,.3,.14)
-      }
-      top=2.4
-    }else{
-      const tall=u.armorAura||u.raise||u.air||u.slow
-      const h=tall?2.04:1.48
-      p('box',stone,x,h*.5+.4,z,2.1,h,1.95)
-      p('box',wood,x,.95,z+1,.72,1.25,.15)
-      p('box',c,x,h+.34,z,2.36,.29,2.17)
-      p(tall?'cone':'roof',tone,x,h+1,z,2.63,1.33,2.63)
-      if(!d.upg)p('gem',gold,x,h+1.69,z,.4,.58,.4)
-      if(u.proj&&!tall)p('round',0x394046,x+.56,1.83,z+.73,.56,1.49,.56,0,0,1)
-      top=h+1.62
-    }
-    this.flag(e,x-.95,top-.85,z-.89)
-    this.bar(e,x,top+.57,z-.69,2.37,e.remaining?1-e.remaining/e.duration:d.kind==='chest'?null:1-e.timer/(u?.spawn||d.cd))
-  }
-
   person(e,alpha,deadFor=-1) {
     const fx=this.fx.get(e),dead=deadFor>=0
     const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!dead&&fx?.flash>this.time,deadFor)
@@ -423,14 +339,18 @@ export class View {
     this.put('round',0x8f874d,x,.027+floor,z,.95,.036,.85)
     if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15)
   }
-  effect({type,entity:e}) {
+  effect({type,entity:e,target,side}) {
+    if(type==='income')this.paid[side]=this.sim.time
     if(!e)return
+    if(type==='destroyed')this.ruins.push({e,end:this.time+FALL_TIME})
     if(type==='death'){
       this.dead.push({e,end:this.time+DEATH_TIME})
     }
-    if(type!=='hit'&&type!=='attack')return
+    if(type!=='hit'&&type!=='attack'&&type!=='built')return
     if(!this.fx.has(e))this.fx.set(e,{})
     const f=this.fx.get(e)
+    if(type==='built'){f.builtAt=this.sim.time;return}
+    if(type==='attack'&&BUILDINGS[e.type]){f.aimFrom=f.aim;f.aim=Math.atan2(target.x-e.x,target.z-e.z)}
     if(type==='attack'){f.attack=this.time+.26;f.hitAt=this.sim.time;return}
     if(f.flash>this.time-.25)return // 中毒每步扣血，避免一直閃白
     f.flash=this.time+.095
@@ -453,6 +373,8 @@ export class View {
     this.shake=Math.max(0,this.shake-dt*1.1)
     this.parts.reset()
     this.troops.reset()
+    this.houses.reset()
+    this.paid=this.paid.map(t=>t>s.time?-9:t) // 換局後時間歸零
     for(const ev of events)this.effect(ev)
     if(this.building)for(const {x,z,side,building} of s.slots){
       if(side||building)continue
@@ -461,21 +383,27 @@ export class View {
       p('bar',0xe6ffb4,x,.118,z,.96,.036,.19)
       p('bar',0xe6ffb4,x,.118,z,.19,.036,.96)
     }
-    for(const e of s.castles)this.castle(e)
+    for(const e of s.castles)this.house(e,alpha)
     // 只繪製鏡頭水平範圍內的建築與部隊。
     const extent=this.distance*this.camera.aspect*.53+4
-    for(const e of s.buildings)if(Math.abs(e.x-this.x)<extent)this.buildingModel(e)
+    for(const e of s.buildings)if(Math.abs(e.x-this.x)<extent)this.house(e,alpha)
     for(const e of s.units)if(Math.abs(e.x-this.x)<extent)this.person(e,alpha)
     for(let i=this.dead.length-1;i>=0;i--){
       const {e,end}=this.dead[i]
       if(end<this.time)this.dead.splice(i,1)
       else this.person(e,1,DEATH_TIME-(end-this.time))
     }
+    for(let i=this.ruins.length-1;i>=0;i--){
+      const {e,end}=this.ruins[i]
+      // 換局，或同一塊地已經重蓋，就不再畫倒塌。
+      if(end<this.time||(e.slot?e.slot.building||!s.slots.includes(e.slot):!s.castles.includes(e)))this.ruins.splice(i,1)
+      else this.house(e,1,FALL_TIME-(end-this.time))
+    }
     for(const a of s.projectiles){
-      const mortar=a.a.type==='mortar'
+      const mortar=a.a.type==='mortar',lift=mortar?1.1:a.a.type==='k_cannon'?2.4:BUILDINGS[a.a.type]?.kind==='tower'?2:0
       const r=mortar ? .36:a.type==='shell' ? .51:a.type==='orb' ? .41:.26
-      // 臼炮的炮口在頭頂上方，炮彈從那裡出發再慢慢回到原本的彈道。
-      const y=a.y+(mortar ? 1.1*Math.min(1,Math.hypot(a.tx-a.x,a.tz-a.z)/a.start):0)
+      // 臼炮的炮口在頭頂、塔在高處，彈藥從那裡出發再慢慢回到原本的彈道。
+      const y=a.y+lift*Math.min(1,Math.hypot(a.tx-a.x,a.tz-a.z)/a.start)
       p('gem',a.type==='shell'?0x442e2a:a.a.type==='banshee'?0x6ff5dc:a.type==='orb'?0xb534ff:0xffd530,a.x,y,a.z,r,r,r)
       p('bar',0xfff1a2,a.x,y+.12,a.z,r*.47,.14,r*.47)
     }
@@ -487,6 +415,7 @@ export class View {
     }
     this.parts.upload()
     this.troops.upload()
+    this.houses.upload()
     this.renderer.info.reset()
     this.renderer.render(this.scene,this.camera)
     this.calls=this.renderer.info.render.calls
