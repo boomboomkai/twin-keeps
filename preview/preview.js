@@ -2,11 +2,11 @@ import * as T from '../vendor/three.module.min.js'
 import {buildCharacter,SIZE} from '../js/models.js'
 const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
 const options={
- kind:{both:'兩隻一起',mortar:'臼炮兵',plague:'腐沼巨屍',kingdom:'王國全員',undead:'亡者全員'},
+ kind:{both:'兩隻一起',crusader:'聖錘騎士',vampire:'血衣獵手',kingdom:'王國全員',undead:'亡者全員'},
  clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'},
  team:{blue:'藍隊',red:'紅隊'}
 }
-const cast={both:['mortar','plague'],kingdom:['footman','marksman','mortar','guardian','gunner'],undead:['zombie','necro','choker','plague','skeleton','highnecro']}
+const cast={both:['crusader','vampire'],kingdom:['footman','marksman','mortar','guardian','gunner','crusader'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire']}
 const state={kind:'both',clip:'auto',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
@@ -67,8 +67,8 @@ function rebuild(){
  units.clear();actors=[]
  const list=cast[state.kind]||[state.kind],both=list.length>1
  for(const kind of list){
-  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague/.test(kind),side=dead?1:-1
-  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague/.test(k)===dead),row=same.indexOf(kind)
+  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vampire/.test(kind),side=dead?1:-1
+  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vampire/.test(k)===dead),row=same.indexOf(kind)
   // 超過三隻時前後交錯，避免互相擋住。
   const crowd=list.length>3,spot=both?n-(list.length-1)/2:0
   for(let i=0;i<(game?6:1);i++){
@@ -78,7 +78,7 @@ function rebuild(){
    g.position.x=spot*(crowd?(list.length>5?5.2:4.5)/(list.length-1):1.72)
    g.position.z=crowd?(n%2?-.6:.5):0
    g.scale.setScalar(SIZE[kind])
-   if(game){g.scale.multiplyScalar(/zombie|choker|plague/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
+   if(game){g.scale.multiplyScalar(/zombie|choker|plague|vampire/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
   }
  }
  resize();draw()
