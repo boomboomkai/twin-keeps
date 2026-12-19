@@ -10,12 +10,7 @@ const LOOPS={
 const VOLUME=.5
 // 按鈕三段輪流：全開 → 只有音效 → 靜音。
 const MODES=['off','sfx','on'],LABELS=['靜音','只有音效','音樂和音效']
-const speaker='<path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4Z" fill="#ffdc81"/>'
-const ICONS=[
-  speaker+'<path d="m16 9 5 6m0-6-5 6" stroke="#ff8a6b" stroke-width="2.6"/>',
-  speaker+'<path d="M15.3 9.2q2 2.8 0 5.6M18.2 6.8q3.7 5.2 0 10.4"/>',
-  '<path d="M9 17V5l11-2v12"/><ellipse cx="6.4" cy="17.6" rx="2.9" ry="2.4" fill="#ffdc81"/><ellipse cx="17.4" cy="15.6" rx="2.9" ry="2.4" fill="#ffdc81"/>'
-].map(d=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#ffdc81" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>')
+const ICONS=['mute','horn','song'].map(k=>`<i class="i ${k}"></i>`)
 let saved
 try{saved=localStorage.getItem('twin-keeps-music')}catch{}
 

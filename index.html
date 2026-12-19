@@ -24,6 +24,7 @@ if(matchMedia('(pointer:coarse)').matches&&frame?.id!=='stage'){document.documen
 <meta property="og:site_name" content="BoomBoom STUDIO">
 <meta property="og:url" content="https://boomboomkai.github.io/twin-keeps/">
 <meta property="og:image" content="https://boomboomkai.github.io/twin-keeps/icons/icon-512.png">
+<link rel="preload" as="image" href="ui/crest.webp">
 <link rel="stylesheet" href="css/ui.css">
 </head>
 <body>
@@ -71,33 +72,33 @@ if(matchMedia('(pointer:coarse)').matches&&frame?.id!=='stage'){document.documen
 <path fill="#315b42" d="M0 787Q280 821 512 900H0ZM1600 790Q1240 832 1088 900H1600Z"/>
 </svg>
 <div class="menuBody">
-<h1>雙城戰線</h1>
+<div class="crest"><h1>雙城戰線</h1></div>
 <section class="wood setup">
 <div id="options"></div>
 <button class="gold" id="start">開始對戰</button>
-<div class="rules"><b>玩法說明</b><br>選擇兵營，點綠色空地建造，部隊會自動出征。<br>累積收入，升級兵營，用相剋兵種突破防線。<br>攻破敵方主城或時間到時主城血量較高即勝，先勝兩局奪冠。</div>
+<div class="rules"><div><i class="i tower"></i>選兵營，點綠色空地建造，部隊會自動出征</div><div><i class="i coin"></i>累積收入，升級兵營，用相剋兵種突破防線</div><div><i class="i swords"></i>攻破敵方主城，或時間到血量較高，先勝兩局奪冠</div></div>
 </section>
 </div>
 </main>
 <div id="hud" hidden>
 <button class="sound"></button>
 <header class="wood">
-<div class="keep blue"><div id="blue"></div><div class="hp"><i></i></div></div>
-<div class="clock"><small id="round"></small><strong id="time"></strong></div>
-<div class="keep red"><div id="red"></div><div class="hp"><i></i></div></div>
-<div class="cash"><strong id="gold"></strong><small id="income"></small></div>
+<div class="keep blue"><i class="i"></i><div id="blue"></div><div class="hp"><i></i></div></div>
+<div class="clock"><i class="i glass"></i><small id="round"></small><strong id="time"></strong></div>
+<div class="keep red"><i class="i"></i><div id="red"></div><div class="hp"><i></i></div></div>
+<div class="cash"><i class="i coin"></i><strong id="gold"></strong><small id="income"></small></div>
 <button id="speed">1×</button><button id="pause">暫停</button>
 </header>
 <div id="map" class="wood"><canvas id="mini" width="408" height="204"></canvas>
-<div class="row"><button id="home">我方主城</button><button id="front">前線</button></div></div>
-<button id="rescue">緊急救援</button>
+<div class="row"><button id="home"><i class="i tower"></i>主城</button><button id="front"><i class="i spear"></i>前線</button></div></div>
+<button id="rescue"><i class="i horn"></i><span>緊急救援</span></button>
 <div id="coach" class="wood"><span></span><button id="skip">略過</button></div>
 <div id="placement" class="wood" hidden><span></span><button id="cancel">取消</button></div>
-<div class="wood" id="deck"></div>
+<div id="deck"></div>
 <aside class="wood" id="info" hidden></aside>
 <aside class="wood" id="tip" hidden></aside>
 </div>
-<dialog class="wood" id="result"><small></small><h2></h2><p></p><div class="row"><button id="back">回主選單</button><button class="gold" id="again">再戰一場</button></div></dialog>
+<dialog class="wood" id="result"><i class="i" id="badge"></i><small></small><h2></h2><p></p><div class="row"><button id="back">回主選單</button><button class="gold" id="again">再戰一場</button></div></dialog>
 <div id="rotate">請把視窗拉寬</div>
 <script type="module" src="js/main.js"></script>
 </body>

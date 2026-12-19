@@ -6,19 +6,7 @@ const money = n => Number(n.toFixed(2))
 const pct = n => Math.round(n * 100) + '%'
 const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
 const notes = ['點選下方兵營，再點綠色空地建造。','點我方兵營，花金幣升級兵種。',`每隔 ${R.incomeInterval} 秒收到金幣，建造兵營能提高收入。`]
-const crest = [
-'M5 4h22v14q-2 8-11 12Q7 26 5 18Z M16 7v18M9 13h14',
-'M4 4Q40 16 4 28L14 16Z M2 16h27l-5-5m5 5-5 5',
-'M3 16 25 4l4 8L8 23ZM14 22a6 6 0 1 1-12 0 6 6 0 1 1 12 0',
-'M16 2 20 12 29 16 20 20 16 30 12 20 3 16 12 12Z',
-'M16 28Q0 19 2 5l12 6 2 6 2-6L30 5Q32 19 16 28ZM5 13l8 5m14-5-8 5',
-'M4 3h5v5h4V3h6v5h4V3h5v10l-4 2 2 14H6l2-14-4-2ZM15 29v-8h2v8',
-'M6 20Q-5 1 16 2q21 0 10 18l-4 2v6H10v-6ZM9 13l4 2m10-2-4 2m-3 9v6',
-'M3 13V9q0-5 6-5h14q6 0 6 5v4Zm0 3v11h26V16H18v5h-4v-5Z'
-]
-function icon(i) {
-  return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${crest[i]}" fill="#62331c" stroke="#ffda83" stroke-linejoin="round" stroke-width="2"/></svg>`
-}
+const face = (type,side) => `<img src="ui/b/${type==='chest'&&side.race==='undead'?'chest_u':type}_${side.team?'red':'blue'}.webp" alt="" draggable="false">`
 function counter(atk) {
   const group = sign => Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => armor[key]+'×'+v).join('、') || '無'
   return `<div class="good">剋制　${group(1)}</div><div class="weak">弱勢　${group(-1)}</div>`
@@ -33,7 +21,7 @@ function stats(u) {
     u.lifesteal && '吸血'+pct(u.lifesteal), u.slow && `緩速${pct(u.slow[0])}，持續${u.slow[1]}秒`,
     u.raise && `每${u.raise}秒從六格內的遺體召喚骷髏`, u.life && '存在'+u.life+'秒'
   ].filter(Boolean).join(' · ')
-  return (u.armor ? `<b>${u.name}</b>　生命 ${u.hp} · ${armor[u.armor]}甲 ${u.def}<br>移速 ${u.speed}${u.spawn?' · 每 '+u.spawn+' 秒出兵':''}<br>` : '') +
+  return (u.armor ? `<b>${u.name}</b>　生命 ${u.hp} · ${armor[u.armor]} ${u.def}<br>移速 ${u.speed}${u.spawn?' · 每 '+u.spawn+' 秒出兵':''}<br>` : '') +
     `${attack[u.atk]} ${u.dmg.join('～')} · 間隔 ${u.cd}秒 · 射程 ${u.range}<br>${u.noAir || (!u.air && u.range<=1)?'限地面':'可對空'}${skills?' · '+skills:''}` + counter(u.atk)
 }
 function describe(b) {
@@ -43,9 +31,9 @@ function describe(b) {
   if (b.skill === 'raise') return `每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。<br>${stats(U.skeleton)}`
   return `第一座提高收入 ${pct(R.chestBonus)}，後續每座的加成為上一座的 ${pct(R.chestDecay)}。上限 ${R.chestMax} 座，造價不計入收入。`
 }
-function details(key) {
+function details(key,race) {
   const b=B[key]
-  return `<h3>${b.name}　${b.cost} 金</h3>生命 ${b.hp} · 建築甲 ${BUILDING_DEF} · 施工 ${b.kind==='tower'?8:2} 秒<hr>${describe(b)}`
+  return `<h3>${face(key,{race})}${b.name}　${b.cost} 金</h3>生命 ${b.hp} · 建築甲 ${BUILDING_DEF} · 施工 ${b.kind==='tower'?8:2} 秒<hr>${describe(b)}`
 }
 export class UI {
   constructor(sim, view, start) {
@@ -111,17 +99,20 @@ export class UI {
     $('title').hidden=true
     $('hud').hidden=false
     $('deck').replaceChildren()
+    const race=this.sim.races[0]
+    $('deck').className=race
+    for(const [side,id] of ['blue','red'].entries())$(id).previousElementSibling.className='i '+(this.sim.races[side]==='kingdom'?'sun':'skull')
     this.lastUpdate=-1
-    RACES[this.sim.races[0]].build.forEach((key,i)=>{
+    RACES[race].build.forEach((key,i)=>{
       const b=B[key], u=U[b.unit], card=document.createElement('button')
       card.dataset.key=key
       const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill?'遠程轟炸':'提高收入'
-      card.innerHTML=`<span>${icon(i===6&&b.skill==='cannon'?2:i)}<b>${b.name}</b></span><strong>${b.cost}</strong><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small>`
+      card.innerHTML=`${face(key,{race})}<span class="plate"><b>${b.name}</b><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
       let long=false
       const hide=()=>{clearTimeout(this.hover); $('tip').hidden=true}
       const show=()=>{
         const tip=$('tip')
-        tip.innerHTML=details(key)
+        tip.innerHTML=details(key,race)
         tip.hidden=false
         tip.style.left=Math.max(6, Math.min(innerWidth-tip.offsetWidth-6,card.getBoundingClientRect().left))+'px'
       }
@@ -168,10 +159,10 @@ export class UI {
     const a=this.selected,s=this.sim,b=B[a.type],u=U[a.type], own=a.side===0 && b, up=own && b.upg?.[0]
     const info=$('info')
     info.hidden=false
-    info.innerHTML=`<button id="close" aria-label="關閉">×</button><h3>${a.side?'敵方':'我方'} · ${b?.name||u?.name||'主城'}</h3>
+    info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${u?'':face(b?a.type:s.races[a.side]==='kingdom'?'castle_k':'castle_u',{race:s.races[a.side],team:a.side})}${a.side?'敵方':'我方'} · ${b?.name||u?.name||'主城'}</h3>
       <div id="status"></div>${b?'建築甲 '+BUILDING_DEF+' · 投資 '+a.spent+' 金<hr>'+describe(b):u?stats(u):'建築甲 '+R.castleArmor}
       ${up?'<hr><b>升級後 · '+B[up].name+'</b><br>'+describe(B[up]):''}
-      ${own?`<div class="row actions">${up?`<button id="upgrade" class="gold">升級 ${B[up].cost} 金</button>`:''}<button id="sell">出售 ＋${money(a.spent*R.sellRefund)}</button></div>`:''}`
+      ${own?`<div class="row actions">${up?`<button id="upgrade" class="gold"><i class="i up"></i>升級 ${B[up].cost} 金</button>`:''}<button id="sell"><i class="i pouch"></i>出售 ＋${money(a.spent*R.sellRefund)}</button></div>`:''}`
     $('close').onclick=()=>this.clear()
     if(up)$('upgrade').onclick=()=>{if(s.upgrade(0,a,up))this.clear()}
     if(own)$('sell').onclick=()=>{if(s.sell(0,a))this.clear()}
@@ -200,6 +191,7 @@ export class UI {
         write(modal.querySelector('small'),s.wins.some(w=>w>=R.winsNeeded)?'對戰結束':'第 '+s.round+' 局結束')
         write(modal.querySelector('h2'),s.winner===-1?'平手，再戰一局':s.winner===0?'我方勝利':'敵方勝利')
         write(modal.querySelector('p'),`我方　${s.wins[0]}　比　${s.wins[1]}　敵方`)
+        $('badge').className='i '+(s.winner<0?'swords':s.winner?'broken':'crown')
         modal.showModal()
       }
       return
@@ -215,7 +207,7 @@ export class UI {
     $('coach').hidden=!!(this.skipped||s.round!==1||s.time>=36||this.buildKey||this.selected)
     if(!$('coach').hidden)write($('coach').firstElementChild,notes[Math.floor(s.time/12)])
     $('rescue').disabled=s.used[0]
-    write($('rescue'),s.used[0]?'已救援':'緊急救援')
+    write($('rescue').lastElementChild,s.used[0]?'已救援':'緊急救援')
     if(performance.now()-this.lastUpdate<90 && this.lastUpdate>=0)return
     this.lastUpdate=performance.now()
     for(const [i,id] of ['blue','red'].entries()){

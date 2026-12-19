@@ -50,7 +50,7 @@ export const UNITS = {
   vampire:   { name: '血衣獵手', hp: 500, atk: 'pierce', dmg: [42, 56], cd: 1.3, range: 0.9, speed: 2.4, armor: 'light', def: 5, spawn: 14, lifesteal: 0.45 },
   vamplord:  { name: '血衣伯爵', hp: 780, atk: 'pierce', dmg: [62, 80], cd: 1.3, range: 0.9, speed: 2.5, armor: 'light', def: 7, spawn: 20, lifesteal: 0.8 },
   banshee:   { name: '哀鳴幽靈', hp: 370, atk: 'magic', dmg: [56, 72], cd: 1.5, range: 2.9, speed: 2.1, armor: 'divine', def: 1, spawn: 15, proj: 'orb', slow: [0.25, 3] },
-  golem:     { name: '縫合巨像', hp: 1250, atk: 'siege', dmg: [118, 146], cd: 1.8, range: 0.95, speed: 2.2, armor: 'heavy', def: 7, spawn: 18, bash: [0.3, 90, 0] },
+  golem:     { name: '縫合巨像', hp: 1250, atk: 'siege', dmg: [118, 146], cd: 1.8, range: 0.95, speed: 2.2, armor: 'heavy', def: 7, spawn: 20, bash: [0.3, 90, 0] },
 };
 
 // kind: barracks 出兵 / tower 防禦塔 / special 特殊 / chest 金庫；upg＝可升級成哪些
