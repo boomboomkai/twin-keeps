@@ -106,3 +106,34 @@ dialog p{font-size:1.25em}
 
 #deck button{line-height:1.1;grid-template-rows:1.25fr 1fr 1fr 1fr;align-items:center}
 #deck svg{height:1.25em}
+
+/* 手機橫放：介面收成上下兩條細列，中間留給戰場。 */
+@media(max-height:500px) and (orientation:landscape){
+ :root{--top:48px;--bottom:60px;--gap:4px;--mini:118px}
+ #hud{inset:max(0px,calc(env(safe-area-inset-top) - 4px)) max(0px,calc(env(safe-area-inset-right) - 14px)) calc(env(safe-area-inset-bottom)*.55) max(0px,calc(env(safe-area-inset-left) - 14px))}
+ #hud>.wood{border-radius:9px;box-shadow:0 0 0 2px #34180e,0 4px 8px #1a17194d,inset 0 0 0 2px #8e5028,inset 0 0 0 3px #351a0b}
+ header{width:min(100% - 8px,680px);padding:0 4px;gap:6px}
+ header button{min-height:40px;min-width:48px;padding:0 8px}
+ .keep{font-size:12.5px;line-height:1.2}
+ .hp{margin:2px 3% 0}
+ .hp i{height:7px}
+ .clock,.cash{display:grid;line-height:1.15;padding:2px 8px}
+ .cash{width:104px}
+ header strong{font-size:15px}
+ header small{font-size:10.5px}
+ #map{left:4px;bottom:var(--gap);width:var(--mini);height:var(--bottom);padding:5px;display:grid;place-items:center}
+ #mini{width:100%;margin:0}
+ #map .row{position:absolute;left:0;bottom:calc(100% + 7px);width:calc(var(--mini) + 22px);gap:4px}
+ #map .row button{font-size:12px;padding:0 2px}
+ #deck{left:calc(var(--mini) + 10px);right:4px;width:auto;transform:none;padding:4px;gap:3px}
+ #deck button{grid-template-rows:1fr 1fr;padding:3px 1px;font-size:12.5px}
+ #deck small{display:none}
+ #deck strong{font-size:14px;line-height:1}
+ #rescue,#tip{bottom:calc(var(--bottom) + 11px)}
+ #coach,#placement{bottom:auto;top:calc(var(--top) + 12px)}
+ #hud:has(#info:not([hidden]),#placement:not([hidden])) #rescue{visibility:hidden}
+ #rescue{right:4px;font-size:13px;padding:0 10px}
+ #coach,#placement{font-size:12.5px;padding:2px 3px 2px 10px;gap:8px}
+ #info{top:calc(var(--top) + 12px);right:4px}
+ aside{max-height:calc(100% - var(--top) - var(--bottom) - 24px)}
+}

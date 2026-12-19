@@ -204,7 +204,6 @@ export class View {
     this.sparks=Array.from({length:240},()=>({life:0}))
     this.cursor=0
     this.keys=new Set()
-    this.distance=this.touch?27:36
     this.x=-M.castleX
     this.z=0
     this.ray=new T.Raycaster()
@@ -212,12 +211,24 @@ export class View {
     this.resize=()=>{
       this.w=canvas.clientWidth||innerWidth
       this.h=canvas.clientHeight||innerHeight
+      // 手機橫放時畫面矮，鏡頭拉近、也不能拉得太遠，兵才看得清楚。
+      const small=Math.min(this.w,this.h)<=500
+      if(small!==this.small){
+        this.small=small
+        this.distance=small?21:this.touch?27:36
+      }
+      this.far=small?34:65
+      this.distance=Math.min(this.distance,this.far)
       this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.touch?1.5:2))
       this.renderer.setSize(this.w,this.h,false)
       this.camera.aspect=this.w/this.h
       this.camera.updateProjectionMatrix()
       this.place()
     }
+    // 手機轉向時 resize 事件可能在畫面轉完之前就送出，改為盯著畫布的實際大小，免得畫面被拉寬。
+    new ResizeObserver(()=>{
+      if(canvas.clientWidth!==this.w||canvas.clientHeight!==this.h)this.resize()
+    }).observe(canvas)
     window.addEventListener('resize',this.resize)
     this.resize()
     this.controls(onTap)
@@ -229,7 +240,7 @@ export class View {
     this.place()
   }
   place() {
-    const d=this.distance, dx=Math.max(0,M.halfW-d*(this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(0,M.halfH-d*.35)
+    const d=this.distance, dx=Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(0,M.halfH-d*.35)
     this.x=clamp(this.x,-dx,dx)
     this.z=clamp(this.z,-dz,dz)
     const x=this.x+Math.sin(this.time*130)*this.shake
@@ -270,7 +281,7 @@ export class View {
     const c=this.canvas, pointers=new Map()
     let dragged=false
     const gap=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
-    const zoom=factor=>{this.distance=clamp(this.distance*factor,16,65);this.place()}
+    const zoom=factor=>{this.distance=clamp(this.distance*factor,this.small?12:16,this.far);this.place()}
     c.style.touchAction='none'
     c.addEventListener('wheel',e=>{
       e.preventDefault()
