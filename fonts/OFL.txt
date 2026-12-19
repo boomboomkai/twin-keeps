@@ -1,3 +1,4 @@
+Swei Sugar CJK TC (獅尾加糖宋體) by max32002 (https://github.com/max32002/swei-sugar), derived from Source Han Serif. Copyright (c) 2017-2022 Adobe (http://www.adobe.com/), with Reserved Font Name "Source".
 Copyright (c) Skr-ZERO, with Reserved Font Name "Maoken Assorted Sans" (貓啃什錦黑).
 Copyright (c) 2025, LY Corporation, with Reserved Font Name "LINE Seed TW".
 

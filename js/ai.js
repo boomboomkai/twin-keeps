@@ -147,7 +147,9 @@ export class AI {
           (u.lifesteal ? (attack.siege || 0) * 0.5 : 0) + (u.armor === 'heavy' ? (attack.pierce || 0) * 0.8 : 0)
         // 射程夠長就能隔著前排持續開火，密集交戰時更看重濺射。
         const reach = hard && u.range > 4 ? (u.splash ? 0.73 : 0.45) : 0
-        return reach + value + counter / (total || 1) + (u.bash ? 0.22 : 0) + margin / (total || 1) + cover + (u.raise ? 0.38 : 0) +
+        // 開局分散濺射兵種，看到遠程對空或純重甲破城陣容就照常評分。
+        const opening = hard && camps.length < 2 && u.splash && !copies && !ranged && (!siege || siege < total) ? 1.5 : 0
+        return opening + reach + value + counter / (total || 1) + (u.bash ? 0.22 : 0) + margin / (total || 1) + cover + (u.raise ? 0.38 : 0) +
           (u.range > 1 ? 0.18 : 0) + s.random() * (hard ? 0.65 : 0.7) - copies * 0.09
       }
       // 簡單偏好空軍，略看造價，同一種兵營蓋越多越少選。敵方空軍多時才補對空。
