@@ -2,13 +2,28 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
+<script>
+// 手機改由 phone.html 開啟，直拿也是橫式畫面。
+{let frame;try{frame=frameElement}catch{}
+if(matchMedia('(pointer:coarse)').matches&&frame?.id!=='stage'){document.documentElement.style.display='none';location.replace('phone.html'+location.search)}}
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>雙城戰線</title>
 <meta name="description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">
 <meta name="theme-color" content="#4a2a18">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="icon" href="data:,">
+<link rel="icon" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" sizes="48x48" href="icons/favicon-48.png">
+<link rel="icon" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="apple-mobile-web-app-title" content="雙城戰線">
+<meta property="og:title" content="雙城戰線">
+<meta property="og:description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">
+<meta property="og:site_name" content="BoomBoom STUDIO">
+<meta property="og:url" content="https://boomboomkai.github.io/twin-keeps/">
+<meta property="og:image" content="https://boomboomkai.github.io/twin-keeps/icons/icon-512.png">
 <link rel="stylesheet" href="css/ui.css">
 </head>
 <body>
@@ -83,7 +98,7 @@
 <aside class="wood" id="tip" hidden></aside>
 </div>
 <dialog class="wood" id="result"><small></small><h2></h2><p></p><div class="row"><button id="back">回主選單</button><button class="gold" id="again">再戰一場</button></div></dialog>
-<div id="rotate">請將手機轉為橫向</div>
+<div id="rotate">請把視窗拉寬</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
