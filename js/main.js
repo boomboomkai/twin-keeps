@@ -5,6 +5,7 @@ import {UI} from './ui.js'
 import {MAP,RULES} from './data.js'
 import {Music} from './music.js'
 import {Sound} from './sound.js'
+import {showStudioSplash,studioAudio} from './splash.js'
 
 const flags=new URLSearchParams(location.search)
 const auto=flags.get('auto')==='1'
@@ -12,6 +13,11 @@ const sim=new Sim()
 const view=new View(document.querySelector('#scene'),sim,e=>ui.tap(e))
 const ui=new UI(sim,view,start)
 const music=new Music(document.querySelectorAll('.sound')),sound=new Sound(music,view)
+// 測試模式（?debug=1、?auto=1）略過工作室開場；?splash=1 強制播放。
+const cover=document.querySelector('#splash')
+let intro=flags.get('splash')==='1'||!auto&&flags.get('debug')!=='1'
+if(intro)showStudioSplash(cover,studioAudio(music,()=>{intro=false}))
+else cover.remove()
 let bots=[], accumulator=0, round=0, danger=false
 function start(blue,red,level){
   sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0])
@@ -66,7 +72,7 @@ function frame(now){
       frames=0
     }
   }else sample=now
-  music.play(score(),ui.menu||sim.winner!==null||!ui.paused?1:.35)
+  if(!intro)music.play(score(),ui.menu||sim.winner!==null||!ui.paused?1:.35)
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
