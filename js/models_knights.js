@@ -1,13 +1,21 @@
-// 菁英近戰兵：聖錘騎士與血衣獵手。寫法與 models_heavy.js 相同，攻擊命中點固定在動作第 .62 秒。
+// 菁英近戰兵：聖錘騎士／曙光聖騎、血衣獵手／血衣伯爵（升級版共用身體與動作）。寫法與 models_heavy.js 相同，攻擊命中點固定在動作第 .62 秒。
 import {reacher,timing,puff} from './models_ranged.js'
 const TAU=Math.PI*2, dark=0x302033, leather=0x713d32, bone=0xffedbe, gold=0xffc04d, metal=0x91adc6
 
-function crusader({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,straight,tip}){
- const reach=reacher(T,.45,1.65),steel=0xb9cbdc,cream=0xfff0d0,mail=0x6d7f96
+function crusader({kind,T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,straight,tip}){
+ const reach=reacher(T,.45,1.65),elite=kind==='paladin',steel=elite?0xf1f3f8:0xb9cbdc,cream=elite?cloth:0xfff0d0,mail=0x6d7f96
  // 鎖子甲外罩奶油色戰袍，前後垂著隊伍色布條。
  form(torso,mail,0,.27,0,.33,.8,.25,8,[[-.5,1.05],[-.2,.95],[.3,1],[.5,.75]])
  form(torso,cream,0,.33,.005,.345,.62,.262,8,[[-.5,.94],[-.1,.92],[.3,1],[.5,.74]])
- form(torso,cloth,0,.36,.235,.15,.52,.05,4,[[-.5,1],[.5,.9]])
+ form(torso,elite?0xfff0d0:cloth,0,.36,.235,.15,.52,.05,4,[[-.5,1],[.5,.9]])
+ if(elite){
+  // 白金胸甲與腰側甲片。
+  for(const i of [-1,1]){
+   form(torso,steel,i*.19,.46,.18,.14,.32,.1,6,[[-.5,.7],[0,1],[.5,.75]],i*.1)
+   form(torso,steel,i*.31,-.07,.06,.085,.28,.18,5,[[-.5,.75],[.5,1]],i*.16)
+   form(torso,gold,i*.325,-.17,.06,.09,.04,.185,5,straight,i*.16)
+  }
+ }
  for(let i=0;i<4;i++)form(torso,gold,0,.42,.297,.035,.26,.016,4,[[-.5,0],[0,1],[.5,0]],i*Math.PI/4)
  bar(torso,leather,0,.06,0,.35,.1,.27,0,8)
  form(torso,gold,0,.06,.275,.09,.15,.03,8,straight)
@@ -18,8 +26,13 @@ function crusader({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,li
  bar(skirt,gold,0,-.3,.004,.262,.035,.034)
  for(const i of [-1,1])form(torso,cream,i*.28,-.1,0,.07,.28,.2,5,[[-.5,1.05],[.5,.85]],i*.12)
  const cape=joint(torso,0,.66,-.24);rig.cape=cape
- form(cape,cloth,0,-.42,-.04,.33,.86,.045,4,[[-.5,1.2],[.5,.85]])
- bar(cape,gold,0,-.82,-.045,.4,.06,.052)
+ const drop=elite?1.06:.86
+ form(cape,cloth,0,.01-drop/2,-.04,.33,drop,.045,4,[[-.5,elite?1.45:1.2],[.5,.85]])
+ bar(cape,gold,0,.04-drop,-.045,elite?.475:.4,.06,.052)
+ if(elite){
+  for(let i=0;i<4;i++)form(cape,gold,0,-.5,-.108,.05,.46,.016,4,[[-.5,0],[0,1],[.5,0]],i*Math.PI/4)
+  form(torso,0xfff6e2,0,.69,-.08,.33,.16,.27,8,[[-.5,.95],[0,1.05],[.5,.7]])
+ }
 
  // 平頂桶盔：一道橫向眼縫、金色鼻梁，頂上是左右張開的扇形盔纓。
  form(head,steel,0,.03,0,.42,.76,.385,10,[[-.5,.8],[-.36,.94],[.12,1],[.42,.97],[.5,.84]])
@@ -35,8 +48,19 @@ function crusader({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,li
   form(head,gold,i*.425,.02,0,.04,.17,.1,8,puff)
  }
  const crest=joint(head,0,.42,0);rig.crest=crest
- bar(crest,gold,0,0,0,.2,.07,.1,0,6)
- for(let i=-3;i<=3;i++)form(crest,i%2?cloth:cream,-Math.sin(i*.4)*.2,.02+Math.cos(i*.4)*.2,0,.065,.4,.075,5,[[-.5,.55],[.2,1],[.5,.55]],i*.4)
+ if(elite){
+  // 日芒金冠與腦後的聖光環。
+  bar(head,gold,0,.39,0,.385,.09,.355,0,10)
+  for(let i=0;i<10;i++){const q=(i+.5)*TAU/10;form(head,gold,Math.sin(q)*.36,.52,Math.cos(q)*.33,.06,i%2?.2:.3,.04,4,tip,-Math.sin(q)*.2,Math.cos(q)*.2)}
+  form(head,light,0,.48,.365,.05,.16,.03,4,[[-.5,0],[0,1],[.5,0]])
+  const halo=joint(head,0,.32,-.5);rig.halo=halo
+  for(let i=0;i<16;i++){
+   const q=i*TAU/16
+   bar(halo,light,-Math.sin(q)*.56,Math.cos(q)*.56,0,.118,.06,.03,q)
+   if(i%2===0)form(halo,gold,-Math.sin(q)*.71,Math.cos(q)*.71,0,.05,i%4?.16:.27,.025,4,tip,q)
+  }
+ }else bar(crest,gold,0,0,0,.2,.07,.1,0,6)
+ if(!elite)for(let i=-3;i<=3;i++)form(crest,i%2?cloth:cream,-Math.sin(i*.4)*.2,.02+Math.cos(i*.4)*.2,0,.065,.4,.075,5,[[-.5,.55],[.2,1],[.5,.55]],i*.4)
 
  for(const i of [-1,1]){
   const leg=joint(hips,i*.18,0,0),arm=joint(torso,i*.42,.55,0),hand=joint(arm,0,-.45,0)
@@ -52,6 +76,12 @@ function crusader({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,li
   form(arm,steel,i*.04,.05,0,.25,.32,.26,8,[[-.5,1],[-.05,.96],[.3,.7],[.5,.3]],-i*.2)
   bar(arm,gold,i*.015,-.09,0,.262,.055,.268,-i*.2,8)
   form(arm,gold,i*.09,.19,0,.07,.1,.07,6,puff)
+  if(elite){
+   // 肩甲上層金邊與隊伍色垂片。
+   form(arm,cloth,i*.07,-.17,0,.205,.2,.225,8,[[-.5,.75],[.5,1]],-i*.2)
+   form(arm,gold,i*.1,.1,0,.2,.07,.215,8,straight,-i*.2)
+   for(let k=0;k<3;k++)form(arm,gold,i*(.2+k*.03),.2-k*.09,-.02-k*.05,.035,.26-k*.04,.06,4,tip,-i*(.5+k*.3))
+  }
   form(hand,0x5a3340,0,0,0,.125,.22,.13,6)
  }
  // 雙手聖錘：柄沿本地 +Y，錘頭朝前後兩面。
@@ -64,6 +94,16 @@ function crusader({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,li
  bar(hammer,gold,0,.7,0,.175,.36,.1)
  for(const i of [-1,1])form(hammer,light,i*.18,.7,0,.02,.2,.085,4,[[-.5,0],[0,1],[.5,0]])
  form(hammer,gold,0,.94,0,.06,.15,.06,6,tip)
+ if(elite){
+  // 錘頭加大：前後日輪與發光核心。
+  for(const z of [-.36,.36])form(hammer,light,0,.7,z,.115,.05,.115,8,straight,0,Math.PI/2)
+  for(const i of [-1,1])form(hammer,gold,i*.25,.7,0,.06,.24,.06,5,tip,-i*Math.PI/2)
+  bar(hammer,gold,0,.7,0,.235,.17,.235,0,8)
+  for(let k=0;k<3;k++)bar(hammer,cloth,0,-.02-k*.13,0,.056,.06,.056,0,6)
+ }
+ // 腳邊的守護光環（護甲光環技能）。
+ const aura=elite?joint(hips):null
+ if(aura){rig.aura=aura;for(let i=0;i<14;i++){const q=i*TAU/14;bar(aura,light,Math.sin(q)*.66,0,Math.cos(q)*.66,i%2?.09:.045,.018,.03,0)}}
  // 砸地時爆開的聖光星芒。
  const burst=joint(hips);rig.burst=burst
  for(let i=0;i<10;i++){
@@ -83,7 +123,7 @@ function crusader({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,li
   head.rotation.set(.04*Math.sin(t*2.2)-.12*wind-.2*strike-.14*hurt,-torso.rotation.y*.7,.03*Math.sin(t*1.7))
   crest.rotation.x=-.1*Math.abs(sx)-.2*lag+.15*wind+.2*hurt
   // 平時斜握在胸前；起手舉過頭，再整支往前砸到地面。
-  hammer.position.set(-.08*rest-.05*hurt,.2+.5*wind-.02*strike+.015*breath+.05*hurt,.54+.2*wind+.42*strike+.6*rest*(1-rest)+.12*Math.sin(Math.PI*Math.min(1,strike))+.02*sx+.05*hurt)
+  hammer.position.set(-.08*rest-.05*hurt,.2+.5*wind+(elite?.04:-.02)*strike+.015*breath+.05*hurt,.54+(elite?.28:.2)*wind+.42*strike+.6*rest*(1-rest)+.12*Math.sin(Math.PI*Math.min(1,strike))+.02*sx+.05*hurt)
   hammer.rotation.set(-.02*wind+1.36*strike+.1*rest-.1*hurt,0,(.86+.05*sx+.2*hurt)*rest)
   arms.forEach((arm,k)=>{
    p.set(0,k?-.36-.13*strike:.04-.29*strike,0).applyEuler(hammer.rotation).add(hammer.position)
@@ -97,13 +137,21 @@ function crusader({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,li
    leg.rotation.x=-d*sx*.42+(k?-.3:.3)*strike+.2*fall
   })
   const q=u<.6?0:Math.min(1,(u-.6)/.42)
+  if(elite){
+   rig.halo.rotation.z=t*.35
+   rig.halo.scale.setScalar((1+.03*Math.sin(t*3)+.2*wind)*(1-.16*strike)*(1-.45*fall))
+   rig.halo.position.z=-.5+.16*fall
+   aura.position.y=.03-hips.position.y
+   aura.rotation.y=-t*.5
+   aura.scale.setScalar(Math.max(.001,(1+.04*Math.sin(t*3.4)+.25*lag)*(1-fall)))
+  }
   burst.position.set(0,-.5,1.42)
-  burst.scale.setScalar(Math.max(.001,Math.sin(Math.PI*Math.sqrt(q))*(.8+.9*q)))
+  burst.scale.setScalar(Math.max(.001,Math.sin(Math.PI*Math.sqrt(q))*(.8+.9*q)*(elite?1.3:1)))
  }
 }
 
-function vampire({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,straight,tip}){
- const reach=reacher(T,.46,1.6),skin=0xe3d3ee,hair=0x33243f,coat=0x56213f,night=0x3a2344,silver=0xd5def0
+function vampire({kind,T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,straight,tip}){
+ const reach=reacher(T,.46,1.6),elite=kind==='vamplord',skin=0xe3d3ee,hair=elite?0xbfc8f2:0x33243f,coat=elite?0x7a1836:0x56213f,night=0x3a2344,silver=0xd5def0
  // 收腰長外套、隊伍色背心、蕾絲領巾。
  form(torso,coat,0,.28,0,.285,.8,.215,8,[[-.5,1.1],[-.18,.82],[.3,1],[.5,.72]])
  form(torso,cloth,0,.28,.17,.155,.6,.065,5,[[-.5,.8],[.3,1],[.5,.8]])
@@ -125,7 +173,14 @@ function vampire({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,lig
   // 外側的隊伍色寬帶，從上往下看也分得出敵我。
   form(j,cloth,i*.13,-.28,-.05,.255,.34,.03,4,[[-.5,1,i*.06],[.5,.84]])
   bar(j,gold,i*.135,-.46,-.052,.262,.03,.033)
-  for(let k=-1;k<=1;k++)form(j,night,i*.15+k*.2,-.97,-.03,.105,.17,.03,4,[[-.5,0],[.5,1]])
+  if(elite){
+   // 蝠翼：更寬的翼膜、骨節翼指與金色爪鉤。
+   form(j,night,i*.37,-.38,-.03,.2,.98,.028,4,[[-.5,.55,i*.7],[0,1],[.5,.5,-i*.35]])
+   form(j,cloth,i*.37,-.38,.012,.17,.86,.016,4,[[-.5,.5,i*.7],[0,1],[.5,.5,-i*.35]])
+   for(let k=0;k<3;k++)bar(j,bone,i*(.16+k*.17),-.42+k*.03,-.072,.02,.95-k*.12,.02,i*(.06+k*.13))
+   form(j,gold,i*.36,.16,-.05,.05,.26,.05,5,tip,-i*.5)
+  }
+  for(let k=-1;k<=(elite?2:1);k++)form(j,night,i*(.15+k*.2),-.97+(k>1?.1:0),-.03,.105,.17,.03,4,[[-.5,0],[.5,1]])
   return j
  })
  rig.wings=wings
@@ -149,8 +204,20 @@ function vampire({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,lig
   form(head,dark,i*.15,-.04,.318,.06,.14,.03,6)
   form(head,light,i*.15,-.045,.342,.04,.1,.022,6)
   bar(head,0xffffff,i*.15-.012,-.02,.368,.011,.024,.006)
-  bar(head,hair,i*.155,.06,.335,.085,.034,.024,i*.34)
+  bar(head,0x33243f,i*.155,.06,.335,.085,.034,.024,i*.34)
   form(head,0xffffff,i*.05,-.25,.295,.02,.085,.02,4,[[-.5,0],[.5,1]])
+ }
+ if(elite){
+  // 金冠與披肩銀髮。
+  const crown=(j,y)=>{
+   bar(j,gold,0,y,-.01,.385,.075,.335,0,8)
+   for(let i=0;i<8;i++){const q=(i+.5)*TAU/8;form(j,gold,Math.sin(q)*.36,y+.11,-.01+Math.cos(q)*.31,.055,Math.cos(q)>.5?.3:.2,.04,4,tip,-Math.sin(q)*.22,Math.cos(q)*.22)}
+  }
+  rig.crown=joint(head);crown(rig.crown,.36)
+  // 倒下時留在地上的金冠。
+  rig.relic=joint(hips);crown(rig.relic,0)
+  form(head,light,0,.37,.33,.045,.11,.03,4,[[-.5,0],[0,1],[.5,0]])
+  for(const i of [-1,1])form(head,hair,i*.33,-.16,.04,.075,.56,.12,5,[[-.5,.15],[0,1],[.5,.8]],i*.08)
  }
  form(head,skin,0,-.11,.34,.035,.1,.05,5,[[-.5,1],[.5,.4]])
  bar(head,0x7c2b48,0,-.205,.302,.085,.024,.014,.08)
@@ -177,12 +244,44 @@ function vampire({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,lig
  bar(sword,gold,0,.15,0,.17,.035,.03)
  form(sword,silver,0,.67,0,.045,1.05,.03,4,[[-.5,1],[.3,.75],[.5,0]])
  bar(sword,light,0,.42,.022,.012,.5,.012)
+ if(elite){
+  // 血刃加寬，左手端著酒杯，身邊繞著兩隻小蝙蝠。
+  form(sword,light,0,.66,0,.07,.98,.018,4,[[-.5,.7],[-.3,1],[.3,.7],[.5,0]])
+  for(const i of [-1,1])form(sword,gold,i*.15,.19,0,.035,.2,.035,4,tip,-i*.75)
+  const cup=joint(hands[1],0,0,.05);rig.cup=cup
+  form(cup,gold,0,.17,0,.095,.17,.095,8,[[-.5,.4],[-.1,.9],[.5,1]])
+  bar(cup,light,0,.252,0,.08,.012,.08,0,8)
+  bar(cup,gold,0,.05,0,.022,.14,.022,0,6)
+  form(cup,gold,0,-.1,0,.075,.03,.075,8,[[-.5,1],[.5,.5]])
+  rig.bats=[0,1].map(()=>{
+   const j=joint(hips)
+   form(j,night,0,0,0,.075,.15,.07,6,puff)
+   for(const i of [-1,1]){form(j,night,i*.04,.1,0,.025,.08,.025,4,tip);form(j,light,i*.03,.02,.065,.014,.03,.014,4)}
+   const flap=[-1,1].map(i=>{const w=joint(j,i*.05,.02,0);form(w,night,i*.13,0,0,.13,.15,.014,4,[[-.5,.35,i*.5],[.1,1],[.5,.8,i*.1]]);return w})
+   return {j,flap}
+  })
+ }
+ if(elite)rig.swarm=Array.from({length:11},()=>{
+  // 倒下時散開的蝙蝠群：一隻一個網格，拍翅靠上下縮放。
+  const j=joint(hips)
+  form(j,night,0,0,0,.085,.17,.08,6,puff)
+  for(const i of [-1,1]){
+   form(j,night,i*.045,.11,0,.028,.09,.028,4,tip)
+   form(j,0xff5a70,i*.034,.025,.075,.017,.036,.014,4)
+   form(j,night,i*.18,.07,0,.15,.17,.016,4,[[-.5,.3,i*.5],[.1,1],[.5,.8,i*.1]],-i*.5)
+   form(j,cloth,i*.17,.075,.014,.09,.1,.01,4,[[-.5,.3,i*.5],[.1,1],[.5,.8,i*.1]],-i*.5)
+  }
+  return j
+ })
  // 命中後被吸回胸口的血珠。
  rig.orbs=[0,1,2,3].map(i=>{const j=joint(torso);form(j,light,0,0,0,.075-.008*i,.15-.016*i,.075-.008*i,7,puff);return j})
  const p=new T.Vector3()
 
  return (clip,t)=>{
-  const {s,u,hurt,fall}=timing(T,clip,t),walk=clip==='walk',phase=t*TAU/.86,sx=walk?Math.sin(phase):0
+  const now=timing(T,clip,t),{s,u}=now,end=elite&&clip==='death'?t%2.46:-1
+  // 伯爵不會倒地：先踉蹌，再化成蝙蝠。
+  const fall=elite?0:now.fall,hurt=end<0?now.hurt:s(end,0,.1),gone=end<0?0:s(end,.16,.38)
+  const walk=clip==='walk',phase=t*TAU/.86,sx=walk?Math.sin(phase):0
   // 披風一張，往前弓步直刺，再把血珠吸回來。
   const wind=s(u,0,.42)-s(u,.48,.62),strike=s(u,.48,.62)-s(u,.84,1.45),lag=s(u,.56,.78)-s(u,.95,1.6)
   const breath=Math.sin(t*TAU/2.6),open=.75*wind+.5*strike+.35*hurt
@@ -195,9 +294,21 @@ function vampire({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,lig
   sword.position.set(-.5-.06*w+.16*q-.08*hurt-.2*fall,.12+.36*w+.36*q+.012*breath+.1*hurt+.3*fall,.3-.28*w+.36*q-.08*sx-.12*fall)
   sword.rotation.set(1+.5*w+.46*q-.1*sx-.4*hurt-1*fall,0,.14-.1*w-.2*q+.2*hurt+.7*fall)
   reach(arms[0],sword.position)
-  p.set(.5+.1*w+.12*q+.15*hurt+.12*fall,.16+.3*w+.36*q+.015*breath+.25*hurt+.45*fall,.2+.14*w-.42*q+.1*sx-.1*fall)
+  if(elite)p.set(.52+.1*w+.1*q+.1*hurt+.1*fall,.22+.22*w+.3*q+.02*breath+.2*hurt+.4*fall,.36-.02*w-.4*q+.05*sx-.2*fall)
+  else p.set(.5+.1*w+.12*q+.15*hurt+.12*fall,.16+.3*w+.36*q+.015*breath+.25*hurt+.45*fall,.2+.14*w-.42*q+.1*sx-.1*fall)
   reach(arms[1],p)
   hands[1].rotation.set(0,0,0)
+  if(elite){
+   // 杯口大致保持朝上；小蝙蝠繞著飛，倒下時四散。
+   hands[1].quaternion.copy(arms[1].quaternion).invert()
+   rig.bats.forEach(({j,flap},i)=>{
+    const a=t*1.5+i*Math.PI,r=.8+.1*Math.sin(t*2+i)
+    j.position.set(Math.sin(a)*r,1.62+.12*Math.sin(t*2.7+i*2),Math.cos(a)*r*.8)
+    j.rotation.set(0,a+Math.PI/2,0)
+    j.scale.setScalar(Math.max(.001,1-3*fall))
+    flap.forEach((w,k)=>{w.rotation.z=(k?1:-1)*(.15+.75*Math.sin(t*17+i))})
+   })
+  }
   wings.forEach((j,k)=>{
    const d=k?1:-1
    j.rotation.set(.1+torso.rotation.x*.6+(walk?.3+.1*Math.sin(phase*2+k):.04*Math.sin(t*2+k))+.35*strike+.3*lag+.06*fall,d*.35*open,d*(.05+.85*open+.02*breath+.3*fall))
@@ -208,6 +319,27 @@ function vampire({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,lig
    leg.position.y=lift*lift*.07+.06*strike
    leg.rotation.x=-d*sx*.45+(k?.55:-.6)*strike+(k?-.12:.12)*wind+.08*fall
   })
+  if(elite){
+   const keep=Math.max(.001,1-gone)
+   torso.scale.setScalar(keep)
+   torso.position.y+=.5*gone
+   torso.rotation.y+=4.5*gone*gone
+   legs.forEach((leg,k)=>{leg.scale.setScalar(keep);leg.position.y+=.55*gone;leg.position.x=(k?.15:-.15)*keep})
+   rig.crown.scale.setScalar(end<.2?1:.001)
+   rig.bats.forEach(({j})=>j.scale.setScalar(end<0?1:.001))
+   rig.swarm.forEach((j,i)=>{
+    const a=end<0?0:T.MathUtils.clamp((end-.1-i*.012)/1.4,0,1),go=1-(1-a)**2,q=i*2.4+1.9*go,far=.2+1.9*go
+    j.position.set(Math.sin(q)*far,.05+.2*(i%5)+(1.1+.22*(i%4))*a*a+.1*Math.sin(end*9+i*2),Math.cos(q)*far*.75)
+    j.rotation.set(-.25,q+.9,.2*Math.sin(end*7+i))
+    const size=a>0?s(a,0,.07)*(1-s(a,.72,1))*(1.75-.12*(i%4)-.4*s(a,.15,.5)):0
+    j.scale.set(Math.max(.001,size),Math.max(.001,size)*(.15+.95*Math.sin(end*30+i*1.7)),Math.max(.001,size))
+   })
+   // 金冠落地彈兩下，最後淡去。
+   const drop=Math.max(0,end-.24),y=1.33-5.2*drop*drop,land=-.57,after=drop-.604
+   rig.relic.position.set(0,after<0?y:land+.22*Math.abs(Math.sin(after*9))*Math.exp(-after*6),-.02)
+   rig.relic.rotation.set(.16*s(drop,.3,.7),1.4*s(drop,0,.8),.1*Math.sin(drop*14)*Math.exp(-drop*3))
+   rig.relic.scale.setScalar(end<.2?.001:Math.max(.001,1-s(end,1.45,1.66)))
+  }
   rig.orbs.forEach((j,i)=>{
    const a=T.MathUtils.clamp((u-.64-i*.07)/.5,0,1),e=a*a
    j.position.set(-.3*(1-e)+Math.sin(i*2.1+a*5)*.16*(1-a),.5+.06*Math.sin(i*2)+.34*Math.sin(Math.PI*a),1.55*(1-e)+.3*e)
@@ -215,4 +347,4 @@ function vampire({T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,lig
   })
  }
 }
-export const KNIGHTS={crusader,vampire}
+export const KNIGHTS={crusader,paladin:crusader,vampire,vamplord:vampire}

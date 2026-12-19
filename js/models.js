@@ -2,18 +2,19 @@ import * as T from '../vendor/three.module.min.js'
 import {RANGED,reacher} from './models_ranged.js'
 import {HEAVY} from './models_heavy.js'
 import {KNIGHTS} from './models_knights.js'
+import {deathOf} from './models_death.js'
 
 const SPECIAL={...RANGED,...HEAVY,...KNIGHTS}
 
 // 升級兵種比基本兵種大一號。
-export const SIZE={footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,gunner:1.1,necro:1,highnecro:1.14,skeleton:.84,mortar:1,plague:1.24,crusader:1.1,vampire:1.04}
+export const SIZE={footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,gunner:1.1,necro:1,highnecro:1.14,skeleton:.84,mortar:1,plague:1.24,crusader:1.1,vampire:1.04,paladin:1.2,vamplord:1.14}
 // 每個關節合併成一份頂點色網格，座標正面朝向 +Z。
 export function buildCharacter(kind,variant='A',team='blue'){
  const guard=kind==='guardian',choke=kind==='choker',z=kind==='zombie'||choke, b=variant==='B', c=variant==='C', a=!b&&!c
  const gold=b?0xe5a24b:0xffc04d, metal=b?0x53667c:c?0xb9a2ed:0x91adc6
  const dark=0x302033, leather=0x713d32, bone=0xffedbe
  const skin=choke?0x62b08c:z?(b?0x779945:c?0x42bc98:0x97cb68):0xffb478
- const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:choke||kind==='plague'?0xd9ff3d:kind==='highnecro'?0xff8df2:kind==='vampire'?0xff4d68:/necro|skeleton/.test(kind)?0xc98aff:0xffed52,mist=/marksman|gunner|mortar/.test(kind)?0xe9e2d2:0xa9e05c
+ const cloth=team==='red'?0xd93638:0x2360c9, light=c?0x65fffb:choke||kind==='plague'?0xd9ff3d:kind==='highnecro'?0xff8df2:/^vamp/.test(kind)?0xff4d68:/necro|skeleton/.test(kind)?0xc98aff:0xffed52,mist=/marksman|gunner|mortar/.test(kind)?0xe9e2d2:0xa9e05c
  const group=new T.Group(), batches=new Map(), mat=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.76})
  const glow=new T.MeshBasicMaterial({vertexColors:true})
  function joint(parent,x=0,y=0,d=0){
@@ -23,7 +24,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
  const arms=[],hands=[],legs=[],rig={hips,torso,head,arms,hands,legs}
  // 剖面由低到高，可偏心、收尖、削角。
  function form(j,col,x,y,d,w,h,l,n=6,profile=[[-.5,.68],[-.22,1],[.22,1],[.5,.68]],roll=0,pitch=0){
-  const lit=col===light||col===mist||/marksman|gunner|mortar/.test(kind)&&(col===0xffffff&&j!==head||col===0xff9a2e),key=j.id+'-'+lit
+  const lit=j.userData.glow||col===light||col===mist||/marksman|gunner|mortar/.test(kind)&&(col===0xffffff&&j!==head||col===0xff9a2e),key=j.id+'-'+lit
   if(!batches.has(key))batches.set(key,{j,p:[],k:[],lit})
   const {p,k}=batches.get(key), tint=new T.Color(col), rot=new T.Euler(pitch,0,roll)
   const rows=profile.map(([v,r,u=0,f=0])=>Array.from({length:n},(_,i)=>{
@@ -67,7 +68,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
   if(!choke){
   form(torso,dark,.148,.425,.212,.132,.35,.047,5)
   for(let i=0;i<3;i++)bar(torso,bone,.15,.343+i*.081,.261,.115-i*.009,.036,.016,.26)
-  const stone=joint(torso,-.12,.45,-.28);stone.rotation.z=.38
+  const stone=rig.stone=joint(torso,-.12,.45,-.28);stone.rotation.z=.38
   form(stone,b?0x766963:0x827897,0,0,0,.285,1.27,.11,4,[[-.5,.8],[.36,1],[.361,.72,.28],[.5,.65]])
   bar(stone,dark,0,.31,-.115,.034,.38,.014);bar(stone,dark,0,.37,-.12,.14,.06,.014)
   bar(stone,leather,0,-.02,0,.306,.1,.135,.1)
@@ -78,7 +79,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
    form(belly,skin,0,0,0,.385,.6,.33,8,[[-.5,.5],[-.24,.93],[.08,1],[.36,.8],[.5,.52]])
    bar(belly,dark,.07,.01,.335,.017,.42,.014,.16)
    for(let i=-1;i<=1;i++)bar(belly,bone,.07-i*.02,.01+i*.12,.345,.07,.022,.014,.16)
-   const tank=joint(torso,0,.5,-.36);tank.rotation.z=.12
+   const tank=rig.tank=joint(torso,0,.5,-.36);tank.rotation.z=.12
    form(tank,0x7a5a86,0,.06,0,.27,.82,.25,8,[[-.5,.72],[-.3,1],[.3,1],[.5,.72]])
    for(const y of [-.2,.32])bar(tank,gold,0,y,0,.285,.07,.265,0,8)
    bar(tank,light,0,.06,0,.281,.2,.261,0,8)
@@ -200,14 +201,15 @@ export function buildCharacter(kind,variant='A',team='blue'){
   }
  }
  }
+ const reach=reacher(T,.454,1.45),grip=new T.Vector3()
+ const death=deathOf(kind,{T,group,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,mist,reach})
  for(const {j,p,k,lit} of batches.values()){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   g.setAttribute('color',new T.Float32BufferAttribute(k,3));g.computeVertexNormals()
   const mesh=new T.Mesh(g,lit?glow:mat);mesh.castShadow=true;j.add(mesh)
  }
- const reach=reacher(T,.454,1.45),grip=new T.Vector3()
- function update(clip,t){
+ function act(clip,t){
   const hitT=clip==='hit'?t%1.1:-1
   mat.emissive.setRGB(1,.62,.47).multiplyScalar(hitT>=0&&hitT<.145?1.45:0)
   if(pose)return pose(clip,t)
@@ -266,6 +268,17 @@ export function buildCharacter(kind,variant='A',team='blue'){
     j.scale.setScalar(Math.max(.001,Math.sin(Math.PI*a)*(.5+a)*burst*(1-fall*.6)))
    })
   }
+ }
+ // 退場效果會動到平常不動的零件，下一次擺姿勢前先還原。
+ const joints=[];group.traverse(j=>{if(!j.isMesh&&j!==group)joints.push([j,j.position.clone(),j.quaternion.clone(),j.scale.clone()])})
+ let moved=false
+ function update(clip,t){
+  if(moved){for(const [j,p,q,s] of joints){j.position.copy(p);j.quaternion.copy(q);j.scale.copy(s);j.matrixAutoUpdate=true}moved=false}
+  if(clip!=='death'||!death)return act(clip,t)
+  const e=t%2.46
+  moved=true
+  act(...death.base(e));mat.emissive.setScalar(0)
+  death.run(e)
  }
  update('idle',0);return {group,rig,update}
 }

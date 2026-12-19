@@ -2,12 +2,12 @@ import * as T from '../vendor/three.module.min.js'
 import {buildCharacter,SIZE} from '../js/models.js'
 const $=s=>document.querySelector(s), canvas=$('canvas'), q=new URLSearchParams(location.search)
 const options={
- kind:{both:'兩隻一起',crusader:'聖錘騎士',vampire:'血衣獵手',kingdom:'王國全員',undead:'亡者全員'},
+ kind:{kingdom:'王國全員',undead:'亡者全員',footman:'劍盾兵',guardian:'鐵壁衛士',marksman:'火槍手',gunner:'連環銃兵',mortar:'臼炮兵',crusader:'聖錘騎士',paladin:'曙光聖騎',zombie:'墓園殭屍',choker:'毒霧屍',plague:'腐沼巨屍',necro:'喚骨師',highnecro:'冥喚大師',skeleton:'骷髏兵',vampire:'血衣獵手',vamplord:'血衣伯爵'},
  clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'},
  team:{blue:'藍隊',red:'紅隊'}
 }
-const cast={both:['crusader','vampire'],kingdom:['footman','marksman','mortar','guardian','gunner','crusader'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire']}
-const state={kind:'both',clip:'auto',team:'blue'}
+const cast={kingdom:['footman','marksman','mortar','guardian','gunner','crusader','paladin'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire','vamplord']}
+const state={kind:'kingdom',clip:'death',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -67,18 +67,18 @@ function rebuild(){
  units.clear();actors=[]
  const list=cast[state.kind]||[state.kind],both=list.length>1
  for(const kind of list){
-  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vampire/.test(kind),side=dead?1:-1
-  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vampire/.test(k)===dead),row=same.indexOf(kind)
+  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vamp/.test(kind),side=dead?1:-1
+  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vamp/.test(k)===dead),row=same.indexOf(kind)
   // 超過三隻時前後交錯，避免互相擋住。
   const crowd=list.length>3,spot=both?n-(list.length-1)/2:0
   for(let i=0;i<(game?6:1);i++){
    const actor=buildCharacter(kind,'A',state.team),g=actor.group
    actors.push({...actor,side,i,row});units.add(g)
    g.rotation.y=game?-side*Math.PI/2:-spot*.22
-   g.position.x=spot*(crowd?(list.length>5?5.2:4.5)/(list.length-1):1.72)
+   g.position.x=spot*(crowd?(list.length>7?5.8:list.length>5?5.2:4.5)/(list.length-1):1.72)
    g.position.z=crowd?(n%2?-.6:.5):0
    g.scale.setScalar(SIZE[kind])
-   if(game){g.scale.multiplyScalar(/zombie|choker|plague|vampire/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
+   if(game){g.scale.multiplyScalar(/zombie|choker|plague|vamp/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
   }
  }
  resize();draw()
@@ -93,7 +93,7 @@ function draw(){
  }
  world.rotation.y=game?0:angle
  for(const {group,update,side,i,row} of actors){
-  if(game)group.position.x=side*(((state.kind==='both'?2.1:-.87)+row*3.7)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
+  if(game)group.position.x=side*(((cast[state.kind]?-.87:2.1)+row*3.7)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
   update(game?'walk':anim,game?time+i*.137:t)
  }
  renderer.render(scene,camera)
@@ -101,19 +101,22 @@ function draw(){
 for(const [key,choices] of Object.entries(options)){
  if(Object.hasOwn(choices,q.get(key)))state[key]=q.get(key)
  const row=$('#'+key)
+ let chips=row
+ if(key==='kind'){chips=document.createElement('p');}
  for(const [id,label] of Object.entries(choices)){
   const button=document.createElement('button')
   button.innerHTML=label
   button.setAttribute('aria-pressed',state[key]===id)
-  row.append(button)
+  ;(key==='kind'&&!cast[id]?chips:row).append(button)
   button.onclick=()=>{
    state[key]=id
-   for(const item of row.children)item.setAttribute('aria-pressed',item===button)
+   for(const item of row.querySelectorAll('button'))item.setAttribute('aria-pressed',item===button)
    if(key==='clip'){game=false;time=0}
    if(key==='kind'){zoom=1;angle=0}
    rebuild()
   }
  }
+ if(chips!==row)row.append(chips)
 }
 $('#view').onclick=()=>{game=!game;rebuild()}
 const points=new Map()

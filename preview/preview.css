@@ -16,8 +16,9 @@ small{position:absolute;bottom:2%;width:100%;text-align:center;pointer-events:no
 section{margin:6px auto 9px;width:min(98%,570px);padding:11px;border-radius:13px;display:grid;gap:7px}
 div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
 #clip{grid-template-columns:repeat(5,1fr) 1.6fr}
-#kind{grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}
-#kind button{grid-column:span 2}#kind button:nth-child(n+4){grid-column:span 3}
+#kind{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+#kind p{grid-column:1/-1;margin:0;display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#dca65a #38190e;touch-action:pan-x;padding-bottom:5px}
+#kind p button{flex:0 0 auto;padding:0 10px;touch-action:pan-x}
 #team button{display:flex;justify-content:center;gap:7px}
 #team button:before{content:"";width:13px;height:13px;background:#3276ec;transform:rotate(45deg);border:1px solid #ffe0a1}
 #team button+button:before{background:#dc353c}

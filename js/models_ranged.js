@@ -61,21 +61,24 @@ function marksman({kind,T,joint,form,bar,hips,torso,head,arms,hands,legs,rig,clo
   form(head,hair,i*.085,-.215,.35,.04,.19,.035,5,[[-.5,.2],[.2,1],[.5,.8]],i*1.15)
  }
  form(head,skin,0,-.14,.37,.045,.09,.05,5)
- // 寬邊帽：帽簷微翹、隊伍色帽帶、大羽毛。
- form(head,hat,0,.18,.01,.6,.09,.57,8,[[-.5,.84],[.5,1]])
- bar(head,gold,0,.225,.01,.607,.03,.577,0,8)
- form(head,hat,0,.39,-.02,.385,.36,.36,8,[[-.5,1],[.2,.86],[.5,.62]])
- bar(head,cloth,0,.285,-.02,.392,.1,.368,0,8)
+ // 寬邊帽：帽簷微翹、隊伍色帽帶、大羽毛。 帽子是獨立零件，退場時會飛走。
+ const cap=joint(head);rig.hat=cap
+ const scalp=joint(head);scalp.scale.setScalar(.001);rig.scalp=scalp
+ form(scalp,hair,0,.26,-.025,.42,.3,.365,8,[[-.5,1],[.1,.97],[.5,.55]])
+ form(cap,hat,0,.18,.01,.6,.09,.57,8,[[-.5,.84],[.5,1]])
+ bar(cap,gold,0,.225,.01,.607,.03,.577,0,8)
+ form(cap,hat,0,.39,-.02,.385,.36,.36,8,[[-.5,1],[.2,.86],[.5,.62]])
+ bar(cap,cloth,0,.285,-.02,.392,.1,.368,0,8)
  if(elite){
   // 帽上護目鏡、大鬍子。
-  bar(head,leather,0,.33,-.02,.4,.07,.376,0,8)
+  bar(cap,leather,0,.33,-.02,.4,.07,.376,0,8)
   for(const i of [-1,1]){
-   form(head,gold,i*.12,.35,.37,.1,.07,.1,8,straight,0,Math.PI/2)
-   form(head,light,i*.12,.35,.4,.07,.04,.07,8,straight,0,Math.PI/2)
+   form(cap,gold,i*.12,.35,.37,.1,.07,.1,8,straight,0,Math.PI/2)
+   form(cap,light,i*.12,.35,.4,.07,.04,.07,8,straight,0,Math.PI/2)
   }
   form(head,hair,0,-.36,.19,.31,.36,.2,8,[[-.5,.35,0,.5],[-.1,.85],[.3,1],[.5,.85]])
  }
- const plume=joint(head,.34,.26,-.1);rig.plume=plume
+ const plume=joint(cap,.34,.26,-.1);rig.plume=plume
  form(plume,bone,0,.33,-.1,.07,.7,.17,4,[[-.5,.25,0,.5],[-.1,1],[.25,.95,0,-.7],[.5,.1,0,-2]],-.28)
  form(plume,0xc73243,.02,.12,0,.05,.34,.1,4,[[-.5,.3],[0,1],[.5,.1,0,-1]],-.45)
 

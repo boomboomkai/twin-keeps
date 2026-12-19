@@ -2,28 +2,34 @@ import * as T from '../vendor/three.module.min.js'
 import {UNITS} from './data.js'
 import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
+import {AIR} from './models_death.js'
 
 // 已核准造型的兵種；其他兵種仍用 view.js 的方塊人。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
 // back：畫面上往自己陣營退後的距離，避免大體型貼身時把敵人包進身體。
+// sink：倒下後沉入地面的深度；跪著的兵種比較高，要沉得更深。
 const LOOKS={
   footman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
-  guardian:{variant:'A',scale:.78*SIZE.guardian,walk:1.55,contact:.62,top:2.75},
-  zombie:{variant:'A',scale:.88,walk:1.45,contact:.62,top:2.2},
+  guardian:{variant:'A',scale:.78*SIZE.guardian,walk:1.55,contact:.62,top:2.75,sink:2.1},
+  zombie:{variant:'A',scale:.88,walk:1.45,contact:.62,top:2.2,sink:1.7},
   choker:{variant:'A',scale:.88*SIZE.choker,walk:1.6,contact:.62,top:2.35},
   marksman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.45},
   necro:{variant:'A',scale:.8,walk:1.2,contact:.62,top:2.7},
   gunner:{variant:'A',scale:.78*SIZE.gunner,walk:1.5,contact:.62,top:2.5},
   highnecro:{variant:'A',scale:.8*SIZE.highnecro,walk:1.2,contact:.62,top:2.85},
   skeleton:{variant:'A',scale:.8*SIZE.skeleton,walk:1.5,contact:.62,top:2},
-  mortar:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.75},
+  mortar:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.75,sink:1.5},
   plague:{variant:'A',scale:.88*SIZE.plague,walk:1.3,contact:.62,top:2.45,back:.5},
-  crusader:{variant:'A',scale:.78*SIZE.crusader,walk:1.6,contact:.62,top:2.6,back:.3},
-  vampire:{variant:'A',scale:.84*SIZE.vampire,walk:1.5,contact:.62,top:2.35,back:.4}
+  crusader:{variant:'A',scale:.78*SIZE.crusader,walk:1.6,contact:.62,top:2.6,back:.3,sink:2.1},
+  paladin:{variant:'A',scale:.78*SIZE.paladin,walk:1.6,contact:.62,top:2.75,back:.35},
+  vampire:{variant:'A',scale:.84*SIZE.vampire,walk:1.5,contact:.62,top:2.35,back:.4,sink:1.3},
+  vamplord:{variant:'A',scale:.84*SIZE.vamplord,walk:1.5,contact:.62,top:2.6,back:.45}
 }
 const MAX=160, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7
 const clamp=T.MathUtils.clamp
+// 木橋的橋面比地面高，上橋的人與貼地效果要跟著墊高。
+const deck=x=>.17*(1-T.MathUtils.smoothstep(Math.abs(x),3.45,3.85))
 
 // 每個兵種＋隊伍一套骨架，逐人擺好姿勢後寫入共用的實例網格。
 class Squad {
@@ -46,7 +52,7 @@ class Squad {
       mesh.castShadow=shadows&&!glow
       mesh.count=0
       scene.add(mesh)
-      this.parts.push({src,mesh})
+      this.parts.push({src,mesh,n:0})
     })
   }
   add(x,y,z,clip,t,tint){
@@ -55,20 +61,23 @@ class Squad {
     update(clip,t)
     group.position.set(x,y,z)
     group.updateMatrixWorld(true)
-    for(const {src,mesh} of this.parts){
-      mesh.setMatrixAt(this.count,src.matrixWorld)
-      mesh.setColorAt(this.count,tint)
+    for(const part of this.parts){
+      // 縮到看不見的特效零件不送進顯示卡。
+      const m=part.src.matrixWorld,e=m.elements
+      if(e[0]*e[0]+e[1]*e[1]+e[2]*e[2]<1e-5)continue
+      part.mesh.setMatrixAt(part.n,m)
+      part.mesh.setColorAt(part.n++,tint)
     }
     this.count++
   }
   upload(){
-    for(const {mesh} of this.parts){
-      mesh.count=this.count
-      mesh.visible=this.count>0
-      if(!this.count)continue
+    for(const {mesh,n} of this.parts){
+      mesh.count=n
+      mesh.visible=n>0
+      if(!n)continue
       for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
         a.clearUpdateRanges()
-        a.addUpdateRange(0,this.count*a.itemSize)
+        a.addUpdateRange(0,n*a.itemSize)
         a.needsUpdate=true
       }
     }
@@ -85,7 +94,7 @@ export class Troops {
   }
   has(kind){return kind in LOOKS}
   top(kind){return LOOKS[kind].top*LOOKS[kind].scale}
-  reset(){for(const q of this.squads.values())q.count=0}
+  reset(){for(const q of this.squads.values()){q.count=0;for(const p of q.parts)p.n=0}}
   upload(){for(const q of this.squads.values())q.upload()}
   // now 是戰場時間（含兩步之間的補間）；deadFor 是倒下後經過的秒數。
   add(e,fx,now,alpha,flash,deadFor=-1){
@@ -94,10 +103,12 @@ export class Troops {
     if(!squad)this.squads.set(key,squad=new Squad(this.scene,e.type,e.side,this.shadows))
     const look=squad.look,cd=UNITS[e.type].cd
     const x=e.px+(e.x-e.px)*alpha+(look.back||0)*(e.side?1:-1),z=e.pz+(e.z-e.pz)*alpha
-    let clip='idle',t=now+e.id*.37,y=0
+    let clip='idle',t=now+e.id*.37
+    const floor=deck(x)
+    let y=floor
     if(deadFor>=0){
       clip='death';t=deadFor
-      y=-1.1*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
+      if(!AIR.has(e.type))y-=(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
     }else{
       const step=Math.hypot(e.x-e.px,e.z-e.pz)
       const since=now-(fx?.hitAt??-9),left=Math.max(0,e.timer-alpha*DT)
@@ -113,6 +124,6 @@ export class Troops {
       }
     }
     squad.add(x,y,z,clip,t,flash?this.flash:this.plain)
-    return {x,z}
+    return {x,z,floor}
   }
 }

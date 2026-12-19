@@ -419,10 +419,10 @@ export class View {
   person(e,alpha,sink=0,deadFor=-1) {
     if(this.troops.has(e.type)){
       const fx=this.fx.get(e),dead=deadFor>=0
-      const {x,z}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!dead&&fx?.flash>this.time,deadFor)
+      const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!dead&&fx?.flash>this.time,deadFor)
       if(dead)return
-      this.put('round',0x8f874d,x,.027,z,.95,.036,.85)
-      if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type),z,1.15)
+      this.put('round',0x8f874d,x,.027+floor,z,.95,.036,.85)
+      if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15)
       return
     }
     const k=e.type,u=UNITS[k],p=this.put,fx=this.fx.get(e),dir=e.side?-1:1
