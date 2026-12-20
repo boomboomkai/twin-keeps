@@ -224,6 +224,8 @@ export class Sim {
           const dx=u.x-v.x,dz=u.z-v.z,l2=dx*dx+dz*dz
           if(scan && v.side!==u.side && l2<=best && canHit(d,v)){best=l2;target=v}
           if(u.air!==v.air || l2>=(u.r+v.r)**2)continue
+          // 剛出兵營、要去不同路的同伴可以互相穿過，不然會在兵營之間迎面堵死。
+          if(v.side===u.side && v.lane!==u.lane && (u.joining || v.joining))continue
           if(l2<1e-9){sz+=u.id<v.id?-.2:.2;continue}
           const overlap=((u.r+v.r)/Math.sqrt(l2)-1)*.34
           sx+=dx*overlap;sz+=dz*overlap
@@ -249,7 +251,7 @@ export class Sim {
         if(u.timer<1e-8)this.attack(u,t,d)
       }else{
         const lane=laneZ(u.x,u.lane)
-        if(Math.abs(lane-u.z)<.2)u.joining=false
+        if(Math.abs(lane-u.z)<1.2)u.joining=false // 上了路就往前走，不必擠到正中央
         const dx=t?t.x-u.x:u.joining?0:sign*1.5
         const dz=t?t.z-u.z:laneZ(u.x+dx,u.lane)-u.z
         const speed=d.speed*DT*(this.time<u.slowUntil?1-u.slow:1)/Math.max(.1,Math.sqrt(dx*dx+dz*dz))
