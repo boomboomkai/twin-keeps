@@ -31,9 +31,10 @@ function describe(b) {
   if (b.skill === 'raise') return `每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。<br>${stats(U.skeleton)}`
   return `第一座提高收入 ${pct(R.chestBonus)}，後續每座的加成為上一座的 ${pct(R.chestDecay)}。上限 ${R.chestMax} 座，造價不計入收入。`
 }
+const nameOf = (key,race) => race==='undead'&&B[key].undead || B[key].name
 function details(key,race) {
   const b=B[key]
-  return `<h3>${face(key,{race})}${b.name}　${b.cost} 金</h3>生命 ${b.hp} · 建築甲 ${BUILDING_DEF} · 施工 ${b.kind==='tower'?8:2} 秒<hr>${describe(b)}`
+  return `<h3>${face(key,{race})}${nameOf(key,race)}　${b.cost} 金</h3>生命 ${b.hp} · 建築甲 ${BUILDING_DEF} · 施工 ${b.kind==='tower'?8:2} 秒<hr>${describe(b)}`
 }
 export class UI {
   constructor(sim, view, start) {
@@ -107,7 +108,7 @@ export class UI {
       const b=B[key], u=U[b.unit], card=document.createElement('button')
       card.dataset.key=key
       const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill?'遠程轟炸':'提高收入'
-      card.innerHTML=`${face(key,{race})}<span class="plate"><b>${b.name}</b><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
+      card.innerHTML=`${face(key,{race})}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
       let long=false
       const hide=()=>{clearTimeout(this.hover); $('tip').hidden=true}
       const show=()=>{
@@ -132,7 +133,7 @@ export class UI {
         this.buildKey=key
         this.view.building=true
         $('placement').hidden=false
-        write($('placement').firstElementChild,'選擇空地建造'+b.name)
+        write($('placement').firstElementChild,'選擇空地建造'+nameOf(key,race))
       }
       $('deck').append(card)
     })
@@ -159,7 +160,7 @@ export class UI {
     const a=this.selected,s=this.sim,b=B[a.type],u=U[a.type], own=a.side===0 && b, up=own && b.upg?.[0]
     const info=$('info')
     info.hidden=false
-    info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${u?'':face(b?a.type:s.races[a.side]==='kingdom'?'castle_k':'castle_u',{race:s.races[a.side],team:a.side})}${a.side?'敵方':'我方'} · ${b?.name||u?.name||'主城'}</h3>
+    info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${u?'':face(b?a.type:s.races[a.side]==='kingdom'?'castle_k':'castle_u',{race:s.races[a.side],team:a.side})}${a.side?'敵方':'我方'} · ${b?nameOf(a.type,s.races[a.side]):u?.name||'主城'}</h3>
       <div id="status"></div>${b?'建築甲 '+BUILDING_DEF+' · 投資 '+a.spent+' 金<hr>'+describe(b):u?stats(u):'建築甲 '+R.castleArmor}
       ${up?'<hr><b>升級後 · '+B[up].name+'</b><br>'+describe(B[up]):''}
       ${own?`<div class="row actions">${up?`<button id="upgrade" class="gold"><i class="i up"></i>升級 ${B[up].cost} 金</button>`:''}<button id="sell"><i class="i pouch"></i>出售 ＋${money(a.spent*R.sellRefund)}</button></div>`:''}`
@@ -183,8 +184,9 @@ export class UI {
       const modal=$('result')
       // 先把鏡頭移到倒下的主城，看完倒塌再跳結算。
       if(this.endAt==null){
-        this.endAt=performance.now()+(s.winner<0?300:2500)
+        this.endAt=performance.now()+(s.winner<0?300:2900)
         this.clear()
+        this.keeps()
         if(s.winner>=0)this.view.jump(s.castles[1-s.winner].x)
       }
       if(!modal.open&&performance.now()>=this.endAt){
@@ -210,16 +212,20 @@ export class UI {
     write($('rescue').lastElementChild,s.used[0]?'已救援':'緊急救援')
     if(performance.now()-this.lastUpdate<90 && this.lastUpdate>=0)return
     this.lastUpdate=performance.now()
-    for(const [i,id] of ['blue','red'].entries()){
-      const h=Math.max(0,Math.ceil(s.castles[i].hp)), node=$(id)
-      write(node,(i?'敵方':'我方')+' '+h+'　'+s.wins[i]+' 勝')
-      node.nextElementSibling.firstElementChild.style.width=pct(h/R.castleHp)
-    }
+    this.keeps()
     write($('round'),'第 '+s.round+' 局')
     write($('time'),time(Math.max(0,Math.ceil(R.roundLimit-s.time))))
     write($('gold'),Math.floor(s.gold[0])+' 金')
     write($('income'),'＋'+Math.floor(s.income(0))+' ／ '+Math.ceil(R.incomeInterval-s.time%R.incomeInterval)+' 秒')
     this.minimap()
+  }
+  keeps(){
+    const s=this.sim
+    for(const [i,id] of ['blue','red'].entries()){
+      const h=Math.max(0,Math.ceil(s.castles[i].hp)), node=$(id)
+      write(node,(i?'敵方':'我方')+' '+h+'　'+s.wins[i]+' 勝')
+      node.nextElementSibling.firstElementChild.style.width=pct(h/R.castleHp)
+    }
   }
   minimap(){
     const c=$('mini').getContext('2d'),s=this.sim

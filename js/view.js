@@ -3,6 +3,9 @@ import { MAP as M, UNITS, BUILDINGS } from './data.js'
 import { DT } from './sim.js'
 import { Troops, DEATH_TIME } from './troops.js'
 import { Houses, FALL_TIME } from './houses.js'
+import { Quality } from './quality.js'
+import { Feel } from './feel.js'
+import { Glow } from './glow.js'
 
 const clamp = T.MathUtils.clamp
 const gold = 0xffc458, wood = 0x804528
@@ -169,8 +172,18 @@ export class View {
     this.scene=new T.Scene()
     this.camera=new T.PerspectiveCamera(42,1,.3,165)
     this.touch=matchMedia('(pointer:coarse)').matches
-    this.low=new URLSearchParams(location.search).get('quality')==='low'||this.touch
-    this.renderer=new T.WebGLRenderer({canvas,antialias:!this.low,alpha:false})
+    const flags=new URLSearchParams(location.search),low=flags.get('quality')==='low'
+    this.low=low||this.touch
+    this.quality=new Quality(this.touch,devicePixelRatio,+flags.get('ratio'))
+    this.renderCamera=this.camera.clone()
+    const motion=matchMedia('(prefers-reduced-motion: reduce)')
+    this.feel=new Feel(this,flags.get('feel')!=='0',motion.matches)
+    motion.addEventListener('change',()=>{
+      this.feel.reduced=motion.matches
+      this.feel.reset()
+      this.shake=0
+    })
+    this.renderer=new T.WebGLRenderer({canvas,antialias:!low,alpha:false})
     this.renderer.info.autoReset=false
     this.renderer.shadowMap.enabled=!this.low
     this.renderer.shadowMap.type=T.PCFShadowMap
@@ -188,6 +201,7 @@ export class View {
     terrain(this.scene)
     this.parts=new Parts(this.scene,false)
     this.put=this.parts.put.bind(this.parts)
+    this.glow=new Glow(this.scene)
     this.troops=new Troops(this.scene,!this.low)
     this.houses=new Houses(this.scene,!this.low)
     this.ruins=[]
@@ -214,8 +228,7 @@ export class View {
       }
       this.far=small?34:65
       this.distance=Math.min(this.distance,this.far)
-      this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.touch?1.5:2))
-      this.renderer.setSize(this.w,this.h,false)
+      this.renderer.setDrawingBufferSize(this.w,this.h,this.quality.ratio)
       this.camera.aspect=this.w/this.h
       this.camera.updateProjectionMatrix()
       this.place()
@@ -327,14 +340,14 @@ export class View {
   house(e,alpha,deadFor=-1) {
     const h=this.houses,kind=h.kind(e,this.sim.races),fx=this.fx.get(e),d=BUILDINGS[e.type]
     if(deadFor<0&&e.hp<=0)return
-    const top=h.add(e,kind,fx,this.sim.time+(alpha-1)*DT,alpha,deadFor<0&&fx?.flash>this.time,deadFor,this.paid[e.side])
+    const top=h.add(e,kind,fx,this.sim.time+(alpha-1)*DT,alpha,!this.feel.reduced&&deadFor<0&&fx?.flash>this.time,deadFor,this.paid[e.side])
     if(deadFor>=0)return
     if(!d)this.bar(e,e.x,top+.35,e.z-.4,5)
     else this.bar(e,e.x,top+.3,e.z-.3,2.37,e.remaining?1-e.remaining/e.duration:d.kind==='chest'?null:1-e.timer/(UNITS[d.unit]?.spawn||d.cd))
   }
   person(e,alpha,deadFor=-1) {
     const fx=this.fx.get(e),dead=deadFor>=0
-    const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!dead&&fx?.flash>this.time,deadFor)
+    const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!this.feel.reduced&&!dead&&fx?.flash>this.time,deadFor)
     if(dead)return
     this.put('round',0x8f874d,x,.027+floor,z,.95,.036,.85)
     if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15)
@@ -355,7 +368,7 @@ export class View {
     if(f.flash>this.time-.25)return // 中毒每步扣血，避免一直閃白
     f.flash=this.time+.095
     f.hurtAt=this.sim.time
-    if(e.type==='castle'&&!e.side)this.shake=.24
+    if(!this.feel.enabled&&!this.feel.reduced&&e.type==='castle'&&!e.side)this.shake=.24
     for(let i=0;i<5;i++){
       const a=this.sparks[this.cursor++%this.sparks.length]
       a.life=.33
@@ -365,17 +378,21 @@ export class View {
       a.vy=2+i
     }
   }
-  render(alpha,dt,events=[]) {
+  render(alpha,dt,events=[],real=dt) {
     const s=this.sim,p=this.put
     this.time+=dt
-    const key=k=>Number(this.keys.has(k)),speed=dt*this.distance*.79
+    const key=k=>Number(this.keys.has(k)),speed=real*this.distance*.79
     this.jump(this.x+speed*(key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft')),this.z+speed*(key('ArrowDown')-key('ArrowUp')))
     this.shake=Math.max(0,this.shake-dt*1.1)
     this.parts.reset()
+    this.glow.reset()
     this.troops.reset()
     this.houses.reset()
     this.paid=this.paid.map(t=>t>s.time?-9:t) // 換局後時間歸零
-    for(const ev of events)this.effect(ev)
+    for(const ev of events){
+      this.feel.event(ev)
+      this.effect(ev)
+    }
     if(this.building)for(const {x,z,side,building} of s.slots){
       if(side||building)continue
       p('bar',0x266944,x,.047,z,M.slot-.11,.047,M.slot-.11)
@@ -391,13 +408,13 @@ export class View {
     for(let i=this.dead.length-1;i>=0;i--){
       const {e,end}=this.dead[i]
       if(end<this.time)this.dead.splice(i,1)
-      else this.person(e,1,DEATH_TIME-(end-this.time))
+      else this.person(e,1,Math.max(0,DEATH_TIME-(end-this.time)))
     }
     for(let i=this.ruins.length-1;i>=0;i--){
       const {e,end}=this.ruins[i]
       // 換局，或同一塊地已經重蓋，就不再畫倒塌。
       if(end<this.time||(e.slot?e.slot.building||!s.slots.includes(e.slot):!s.castles.includes(e)))this.ruins.splice(i,1)
-      else this.house(e,1,FALL_TIME-(end-this.time))
+      else this.house(e,1,Math.max(0,FALL_TIME-(end-this.time)))
     }
     for(const a of s.projectiles){
       const mortar=a.a.type==='mortar',lift=mortar?1.1:a.a.type==='k_cannon'?2.4:BUILDINGS[a.a.type]?.kind==='tower'?2:0
@@ -413,11 +430,13 @@ export class View {
       const r=Math.max(.02,a.life*.58)
       p('bar',a.life>.18?0xfff9de:0xffa026,a.x,a.y,a.z,r,r,r,this.time*8)
     }
+    this.feel.draw(p,real,this.glow)
     this.parts.upload()
+    this.glow.upload()
     this.troops.upload()
     this.houses.upload()
     this.renderer.info.reset()
-    this.renderer.render(this.scene,this.camera)
+    this.renderer.render(this.scene,this.feel.camera(this.camera,this.renderCamera))
     this.calls=this.renderer.info.render.calls
   }
 }

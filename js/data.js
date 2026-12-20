@@ -78,7 +78,7 @@ export const BUILDINGS = {
   d_tower:   { name: '魂火塔', kind: 'tower', cost: 180, hp: 1500, atk: 'chaos', dmg: [70, 88], cd: 1, range: 6.5, proj: 'orb' },
   d_skulls:  { name: '骸骨祭台', kind: 'special', cost: 170, hp: 1200, skill: 'raise', cd: 9 },
 
-  chest:     { name: '王家金庫', kind: 'chest', cost: 320, hp: 700 },
+  chest:     { name: '王家金庫', undead: '亡者寶庫', kind: 'chest', cost: 320, hp: 700 },
 };
 export const BUILDING_DEF = 5; // 所有建築護甲值（類型皆為 fort）
 

@@ -106,7 +106,7 @@ export class Sim {
     if(this.winner!==null || this.used[side])return false
     this.used[side]=true
     for(const u of this.units) if(u.side!==side && u.x*dir(side)<0)this.hurt(u,R.rescueDamage)
-    this.emit('rescue',this.castles[side])
+    this.events.push({type:'rescue',entity:this.castles[side],side})
     return true
   }
   spawn(side,type,x,z,lane=+(z>0)){
@@ -177,7 +177,7 @@ export class Sim {
       p.y=p.lob?1+Math.sin(Math.PI*l/p.start)*Math.min(9,p.start*.36):p.y+((t.air?3:.8)-p.y)*step/l
       return true
     }
-    if(p.lob)this.emit('blast',{x:p.tx,z:p.tz})
+    if(p.lob)this.emit('blast',{x:p.tx,z:p.tz,weapon:a.type,side:a.side})
     if(!d.splash)this.strike(a,t,d)
     else for(const group of [this.units,this.buildings,this.castles])for(const b of group){
       if(b.side!==a.side && (b.x-p.tx)**2+(b.z-p.tz)**2<=(d.splash+(U[b.type]?0:b.r))**2)this.strike(a,b,d)

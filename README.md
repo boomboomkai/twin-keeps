@@ -5,4 +5,5 @@
 **線上遊玩**：https://boomboomkai.github.io/twin-keeps/ （手機請橫拿）
 
 - 技術：Three.js（MIT），免建置
-- 字型：貓啃什錦黑、LINE Seed TW（SIL OFL 1.1，見 `fonts/`）
+- 字型：獅尾加糖宋體、貓啃什錦黑、LINE Seed TW（SIL OFL 1.1，見 `fonts/`）
+- 音效：以 ElevenLabs（https://elevenlabs.io）製作
