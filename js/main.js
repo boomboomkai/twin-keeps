@@ -19,16 +19,22 @@ let intro=flags.get('splash')==='1'||!auto&&flags.get('debug')!=='1'
 if(intro)showStudioSplash(cover,studioAudio(music,()=>{intro=false}))
 else cover.remove()
 let bots=[], accumulator=0, round=0, danger=false
-function start(blue,red,level){
+function start(blue,red,level,teach=false){
   sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0])
   bots=(auto?[0,1]:[1]).map(side=>new AI(sim,side,level))
   round=0
-  ui.showGame()
+  ui.showGame(teach)
 }
 let last=performance.now(),sample=last,frames=0
 const meter=document.createElement('output')
 if(flags.get('debug')==='1'){
-  window.__game={sim,view,ui,music,sound,feel:view.feel}
+  window.__game={sim,view,ui,music,sound,feel:view.feel,tutorial:{step(n){
+    if(auto||sim.round!==1||ui.menu)return
+    ui.clear()
+    if(n===2)document.querySelector('#deck button').click()
+    ui.tutorial.step(n)
+    ui.guide(0)
+  }}}
   meter.style.cssText='position:fixed;left:8px;top:21%;background:#20150cba;color:white;padding:4px;font-size:12px;pointer-events:none;z-index:10'
   document.body.append(meter)
 }
@@ -56,12 +62,13 @@ function frame(now){
       accumulator=0
       view.jump(-MAP.castleX)
     }
-    const playing=!ui.paused && innerWidth>=innerHeight && sim.winner===null
+    const playing=!ui.paused && sim.winner===null
     const real=playing||sim.winner!==null&&!ui.paused?dt:0
     const elapsed=view.feel.advance(real)
     const ratio=view.quality.frame(ms,playing&&!document.hidden)
     if(ratio)view.renderer.setDrawingBufferSize(view.w,view.h,ratio)
-    if(playing)accumulator+=elapsed*ui.speed
+    ui.guide(playing?dt:0)
+    if(playing&&!ui.tutorial.out.hold)accumulator+=elapsed*ui.speed
     while(accumulator>=DT && sim.winner===null){
       for(const bot of bots)bot.step()
       sim.step()

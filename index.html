@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <script>
-// 手機改由 phone.html 開啟，直拿也是橫式畫面。
+// 手機改由 phone.html 開啟。
 {let frame;try{frame=frameElement}catch{}
 if(matchMedia('(pointer:coarse)').matches&&frame?.id!=='stage'){document.documentElement.style.display='none';location.replace('phone.html'+location.search)}}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script>
+document.documentElement.classList.toggle('tall',matchMedia('(orientation:portrait)').matches)
+</script>
 <title>雙城戰線</title>
 <meta name="description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">
 <meta name="theme-color" content="#4a2a18">
@@ -79,6 +82,7 @@ if(matchMedia('(pointer:coarse)').matches&&frame?.id!=='stage'){document.documen
 <div class="rules"><div><i class="i tower"></i><p>選兵營，點綠色空地建造<span class="more">，部隊會自動出征</span></p></div><div><i class="i coin"></i><p><span class="more">累積收入，</span>升級兵營，用相剋兵種突破防線</p></div><div><i class="i swords"></i><p>攻破敵方主城<span class="more">，或時間到血量較高</span>，先勝兩局奪冠</p></div></div>
 </section>
 </div>
+<button id="teach">新手教學</button>
 <p id="credit">音效：ElevenLabs（elevenlabs.io）</p>
 </main>
 <div id="hud" hidden>
@@ -93,14 +97,20 @@ if(matchMedia('(pointer:coarse)').matches&&frame?.id!=='stage'){document.documen
 <div id="map" class="wood"><canvas id="mini" width="408" height="204"></canvas>
 <div class="row"><button id="home"><i class="i tower"></i>主城</button><button id="front"><i class="i spear"></i>前線</button></div></div>
 <button id="rescue"><i class="i horn"></i><span>緊急救援</span></button>
-<div id="coach" class="wood"><span></span><button id="skip">略過</button></div>
+<svg id="guide" hidden aria-hidden="true" viewBox="0 0 60 70">
+<defs><linearGradient id="brass" x2="0" y2="1"><stop stop-color="#fff3a6"/><stop offset=".45" stop-color="#ffc02e"/><stop offset="1" stop-color="#d67a12"/></linearGradient></defs>
+<path stroke="#3d1805" stroke-width="7" stroke-linejoin="round" fill="#3d1805" d="M19 5H41V31H55L30 64 5 31H19Z"/>
+<path stroke="#8a4310" stroke-width="2.5" stroke-linejoin="round" fill="url(#brass)" d="M19 5H41V31H55L30 64 5 31H19Z"/>
+<path fill="#fffbd9" opacity=".85" d="M22 8H27V34H12L10 33H22Z"/><path fill="#a9530c" opacity=".55" d="M38 8H41V31H55L30 64 30 58 48 34H38Z"/>
+<circle cx="30" cy="35" r="6.5" fill="#1d4fa8" stroke="#3d1805" stroke-width="2.5"/><circle cx="28" cy="33" r="2" fill="#bfe2ff"/>
+</svg>
+<div id="coach" class="wood" hidden aria-live="polite"><div><span></span><div id="studs" aria-hidden="true"></div></div><button id="undo" hidden>取消</button><button id="skip">略過</button></div>
 <div id="placement" class="wood" hidden><span></span><button id="cancel">取消</button></div>
 <div id="deck"></div>
 <aside class="wood" id="info" hidden></aside>
 <aside class="wood" id="tip" hidden></aside>
 </div>
 <dialog class="wood" id="result"><i class="i" id="badge"></i><small></small><h2></h2><p></p><div class="row"><button id="back">回主選單</button><button class="gold" id="again">再戰一場</button></div></dialog>
-<div id="rotate">請把視窗拉寬</div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

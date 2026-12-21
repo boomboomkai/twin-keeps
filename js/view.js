@@ -217,46 +217,59 @@ export class View {
     this.z=0
     this.ray=new T.Raycaster()
     this.plane=new T.Plane(new T.Vector3(0,1,0),0)
+    const portrait=matchMedia('(orientation:portrait)')
     this.resize=()=>{
       this.w=canvas.clientWidth||innerWidth
       this.h=canvas.clientHeight||innerHeight
       // 手機橫放時畫面矮，鏡頭拉近、也不能拉得太遠，兵才看得清楚。
       const small=Math.min(this.w,this.h)<=500
-      if(small!==this.small){
+      const tall=portrait.matches,fit=Math.min(112,48*this.h/this.w)
+      document.documentElement.classList.toggle('tall',tall)
+      if(tall)this.distance=this.tall?Math.max(small?12:16,this.distance*fit/this.fit):fit
+      if(small!==this.small||tall!==this.tall){
         this.small=small
-        this.distance=small?21:this.touch?27:36
+        if(!tall)this.distance=small?21:this.touch?27:36
       }
-      this.far=small?34:65
+      this.fit=fit
+      this.tall=this.glow.tall=tall
+      this.far=tall?Math.min(120,fit*1.25):small?34:65
+      this.camera.far=tall?240:165
       this.distance=Math.min(this.distance,this.far)
       this.renderer.setDrawingBufferSize(this.w,this.h,this.quality.ratio)
       this.camera.aspect=this.w/this.h
       this.camera.updateProjectionMatrix()
-      this.place()
+      if(tall&&this.sheet)this.focusSheet()
+      else this.place()
     }
     // 手機轉向時 resize 事件可能在畫面轉完之前就送出，改為盯著畫布的實際大小，免得畫面被拉寬。
     new ResizeObserver(()=>{
       if(canvas.clientWidth!==this.w||canvas.clientHeight!==this.h)this.resize()
     }).observe(canvas)
+    portrait.addEventListener('change',this.resize)
     window.addEventListener('resize',this.resize)
     this.resize()
     this.controls(onTap)
   }
 
+  focusSheet() {
+    this.jump(this.sheet.x-this.distance*.09,this.sheet.z)
+  }
   jump(x,z=0) {
     this.x=x
     this.z=z
     this.place()
   }
   place() {
-    const d=this.distance, dx=Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(0,M.halfH-d*.35)
-    this.x=clamp(this.x,-dx,dx)
+    const d=this.distance, dx=this.tall?M.halfW-d*.205:Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(0,M.halfH-d*(this.tall?.34*this.camera.aspect:.35))
+    this.x=clamp(this.x,this.tall&&this.sheet?-M.halfW:-dx,dx)
     this.z=clamp(this.z,-dz,dz)
     const x=this.x+Math.sin(this.time*130)*this.shake
-    this.camera.position.set(x,d*.74,this.z+d*.673)
+    if(this.tall)this.camera.position.set(x-d*.673,d*.74,this.z)
+    else this.camera.position.set(x,d*.74,this.z+d*.673)
     this.camera.lookAt(x,0,this.z)
     this.camera.updateMatrixWorld()
-    this.scene.fog.near=d+6
-    this.scene.fog.far=d+24
+    this.scene.fog.near=d+(this.tall?d*.23:6)
+    this.scene.fog.far=d+(this.tall?d*.56:24)
   }
   project(x,z,y=0) {
     const p=new T.Vector3(x,y,z).project(this.camera)
@@ -327,14 +340,19 @@ export class View {
     window.addEventListener('blur',()=>this.keys.clear())
   }
 
+  strip(color,x,y,z,w,h,depth,offset=0,row=0) {
+    if(this.tall)this.put('bar',color,x-row,y,z+offset,depth,h,w)
+    else this.put('bar',color,x+offset,y,z+row,w,h,depth)
+  }
   bar(e,x,y,z,w,progress) {
+    if(this.tall&&!UNITS[e.type]){x+=e.z-z;z=e.z}
     const fill=clamp(e.hp/e.maxHp,0,1)*w
-    this.put('bar',0x3e2821,x,y,z,w+.08,.065,.23)
-    if(fill>0)this.put('bar',e.side?0xff5c42:0x65caff,x+(fill-w)/2,y+.035,z,fill,.04,.155)
+    this.strip(0x3e2821,x,y,z,w+.08,.065,.23)
+    if(fill>0)this.strip(e.side?0xff5c42:0x65caff,x,y+.035,z,fill,.04,.155,(fill-w)/2)
     if(progress!=null){
       const len=clamp(progress,.001,1)*w
-      this.put('bar',0x543329,x,y,z+.23,w+.08,.065,.15)
-      this.put('bar',gold,x+(len-w)/2,y+.04,z+.23,len,.04,.1)
+      this.strip(0x543329,x,y,z,w+.08,.065,.15,0,.23)
+      this.strip(gold,x,y+.04,z,len,.04,.1,(len-w)/2,.23)
     }
   }
   house(e,alpha,deadFor=-1) {
@@ -378,11 +396,25 @@ export class View {
       a.vy=2+i
     }
   }
+  guide(){
+    const p=this.put,t=this.feel.reduced?0:this.time
+    const wave=Math.sin(t*6)
+    for(const tile of this.tiles){
+      const {x,z}=tile,r=M.slot-.42+.19*wave
+      p('bar',0xffbf24,x,.14,z,2.98,.04,2.98)
+      p('bar',0xecff80,x,.18,z,r,.05,r)
+      p('bar',0x368942,x,.22,z,1,.04,.23)
+      p('bar',0x368942,x,.22,z,.23,.04,1)
+    }
+  }
   render(alpha,dt,events=[],real=dt) {
     const s=this.sim,p=this.put
     this.time+=dt
     const key=k=>Number(this.keys.has(k)),speed=real*this.distance*.79
-    this.jump(this.x+speed*(key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft')),this.z+speed*(key('ArrowDown')-key('ArrowUp')))
+    const right=key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft')
+    const down=key('ArrowDown')-key('ArrowUp')
+    if(this.tall)this.jump(this.x+speed*(key('KeyW')-key('KeyS')-down),this.z+speed*right)
+    else this.jump(this.x+speed*right,this.z+speed*down)
     this.shake=Math.max(0,this.shake-dt*1.1)
     this.parts.reset()
     this.glow.reset()
@@ -401,8 +433,8 @@ export class View {
       p('bar',0xe6ffb4,x,.118,z,.19,.036,.96)
     }
     for(const e of s.castles)this.house(e,alpha)
-    // 只繪製鏡頭水平範圍內的建築與部隊。
-    const extent=this.distance*this.camera.aspect*.53+4
+    // 直向時 x 是景深，取遠端地面交點以外的保守範圍。
+    const extent=this.tall?this.distance*.85+8:this.distance*this.camera.aspect*.53+4
     for(const e of s.buildings)if(Math.abs(e.x-this.x)<extent)this.house(e,alpha)
     for(const e of s.units)if(Math.abs(e.x-this.x)<extent)this.person(e,alpha)
     for(let i=this.dead.length-1;i>=0;i--){
@@ -430,6 +462,7 @@ export class View {
       const r=Math.max(.02,a.life*.58)
       p('bar',a.life>.18?0xfff9de:0xffa026,a.x,a.y,a.z,r,r,r,this.time*8)
     }
+    if(this.tiles)this.guide()
     this.feel.draw(p,real,this.glow)
     this.parts.upload()
     this.glow.upload()

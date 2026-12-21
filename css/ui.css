@@ -9,11 +9,11 @@
 [hidden]{display:none!important}
 body{margin:0;color:#fff2d3;font:var(--scale)/1.4 軍書,serif;font-synthesis:none;font-variant-numeric:lining-nums;overflow:hidden;background:#284531;touch-action:none}
 b,strong,h1,h2,h3,label,button{font-family:石刻,serif;font-weight:400}
-#scene,#title,#hud,#rotate,#valley{position:fixed;inset:0;width:100%;height:100%}
+#scene,#title,#hud,#valley{position:fixed;inset:0;width:100%;height:100%}
 #scene{display:block;touch-action:none}
 #splash{position:fixed;inset:0;width:100%;height:100%;z-index:10001;background:#0e0b10;cursor:pointer;touch-action:none;outline:none}
 body:has(#splash){background:#0e0b10}
-#title,#rotate{display:grid;place-items:center}
+#title{display:grid;place-items:center}
 #valley{z-index:-1}
 #title{isolation:isolate}
 /* 圖示：4×4 手繪圖集 */
@@ -91,7 +91,7 @@ header button{min-width:4.4em}
 #hud>.sound{right:1.3%;top:calc(var(--top) + 2.4*var(--gap))}
 #rescue{right:1.3%;font-size:1.22em;min-height:3.5em;--v:13px;padding:0 .3em}
 #rescue .i{width:2em;height:2em}
-#hud:has(#tip:not([hidden])) :is(#coach,#placement){visibility:hidden}
+#hud:has(#tip:not([hidden])) :is(#coach,#placement,.tall #rescue){visibility:hidden}
 /* 資訊面板打開時先收起救援，避免疊在一起 */
 #hud:has(#info:not([hidden])) #rescue{visibility:hidden}
 #coach,#placement{--fr:26px;left:50%;transform:translateX(-50%);padding:0 0 0 .7em;display:flex;gap:.8em;align-items:center;font-family:石刻,serif}
@@ -113,7 +113,6 @@ dialog::backdrop{background:#1a101299;backdrop-filter:blur(4px)}
 #badge{width:8em;height:8em;margin:-4.4em auto -.4em;display:block}
 dialog h2{font-size:2.5em;color:#ffe58f;margin:.1em 0;-webkit-text-stroke:.07em #471a08;paint-order:stroke fill}
 dialog p{font-size:1.3em;margin:.3em 0 .8em}
-#rotate{display:none;background:#3d2317 url(../ui/wood.webp);color:#ffdd82;font:24px 石刻,serif;z-index:10000}
 @media(max-height:610px),(max-width:1000px){
  :root{--scale:13px;--top:60px;--bottom:104px;--gap:5px;--card:22px}
  .setup{--fr:38px;width:440px;padding:.4em .5em .1em}
@@ -133,7 +132,6 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
  #tip{pointer-events:auto}
  dialog{--fr:40px}
 }
-@media(orientation:portrait){#rotate{display:grid}dialog[open]{display:none}}
 
 /* 手機橫放：標題放左邊，選單放右邊；戰場介面收成上下兩條。 */
 @media(max-height:500px) and (orientation:landscape){
@@ -189,6 +187,7 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 @media(max-width:640px){
  #deck b{font-size:10.5px;letter-spacing:-.02em}
  #deck strong{font-size:11px!important}
+ #deck strong .i{display:none}
  #deck img{padding-right:20%}
  .keep .i,.clock .i,.cash .i{display:none}
  .clock,.cash,.keep,.red{grid-template-columns:minmax(0,1fr)}
@@ -203,3 +202,83 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 }
 @media(max-height:360px){.rules{display:none}}
 @media(prefers-reduced-motion:reduce){button,#deck img,.hp i{transition:none}}
+/* 新手教學 */
+#teach{position:absolute;right:max(12px,var(--safe-right));bottom:max(8px,var(--safe-bottom));height:44px;font-size:16px;--v:9px}
+#coach{top:calc(var(--top) + 2.4 * var(--gap));bottom:auto;left:var(--gap);transform:none;width:max-content;gap:.35em;text-align:center;font-size:1.25em;color:#fff3c9}
+#coach button{font-size:.8em}
+#coach span{display:block}
+#studs{display:flex;justify-content:center;gap:6px;margin:4px 0 2px}
+#studs i{width:8px;height:8px;border-radius:50%;background:#60361a;box-shadow:inset 0 2px 3px #210c04,0 1px #c68b48}
+#studs .lit{background:radial-gradient(circle at 36% 25%,#fffbc4,#ffc443 44%,#a14c0c 76%);box-shadow:0 1px 2px #260b00,0 0 4px #ffbc4970}
+#hud>#guide{position:fixed;pointer-events:none;width:58px;transform:translate(-50%,-95%);z-index:4;filter:drop-shadow(0 3px 2px #37140599);animation:beckon .5s ease-in-out infinite alternate}
+#hud>#guide.side{transform:translate(-80%,-50%) rotate(-90deg);animation-name:nudge}
+@keyframes nudge{to{transform:translate(-100%,-50%) rotate(-90deg)}}
+@keyframes beckon{to{transform:translate(-50%,-115%)}}
+#hud .guided,#deck button.guided{filter:brightness(1.13) drop-shadow(0 0 3px #fff6aa) drop-shadow(0 0 8px #ffae14)}
+#hud:has(#tip:not([hidden])) #guide{visibility:hidden}
+#hud:has(#info:not([hidden])) #rescue.guided{visibility:visible;right:auto;left:2%;bottom:calc(var(--bottom) + 210px)}
+@media(max-height:500px) and (orientation:landscape){
+ #teach{height:40px;min-height:40px;--v:8px;font-size:13px;bottom:4px;right:max(6px,var(--safe-right))}
+ .menuBody{padding-bottom:16px}
+ #coach{top:calc(var(--top) + 6px);--fr:18px;padding-left:9px;gap:6px;font-size:15.5px}
+ #coach button{font-size:12.5px}
+ #coach button{min-width:56px;--v:7px;padding:0}
+ #studs i{width:6px;height:6px}
+ #hud>#guide{width:42px}
+ #hud:has(#info:not([hidden])) #rescue.guided{bottom:calc(var(--bottom) + 9px);left:32%}
+ #hud:has(#info:not([hidden])) #coach{max-width:54%}
+}
+@media(max-height:390px) and (min-height:361px){
+ .setup{--fr:30px}
+ .rules{line-height:1.15}
+}
+@media(prefers-reduced-motion:reduce){#hud>#guide{animation:none}}
+/* 直向：上方戰況、下方橫滑牌組，中間保留給戰場。 */
+:root.tall{--top:100px;--bottom:clamp(100px,14vh,128px);--card:20px;--scale:14px}
+.tall #title{padding:calc(var(--safe-top) + 46px) var(--safe-right) calc(var(--safe-bottom) + 58px) var(--safe-left);overflow:auto;touch-action:pan-y}
+.tall .menuBody{width:min(100%,490px);padding:0;grid-template-columns:100%}
+.tall .crest{width:min(100%,52vh)}
+.tall .setup{width:96%;--fr:30px;padding:6px}
+.tall #options button{font-size:15px;--v:7px;padding:0}
+.tall #start{font-size:21px}
+.tall #title>.sound,.tall #hud>.sound{width:44px;height:44px;right:6px}
+.tall #title>.sound{top:var(--safe-top);right:calc(var(--safe-right) + 6px)}
+.tall #credit{left:calc(var(--safe-left) + 6px);bottom:calc(var(--safe-bottom) + 18px);font-size:11px}
+.tall #teach{bottom:calc(var(--safe-bottom) + 5px);right:calc(var(--safe-right) + 6px);font-size:14px}
+.tall dialog{width:min(94vw,440px);--fr:32px;padding:8px}
+.tall dialog h2{font-size:2em}
+.tall header{top:0;--fr:18px;display:grid;grid-template-columns:1fr 1fr 64px 64px;grid-template-rows:44px 34px;gap:2px 4px;padding:0 5px}
+.tall .cash{grid-area:1/1;min-width:0}
+.tall .clock{grid-area:1/2}
+.tall .cash,.tall .clock,.tall .keep{grid-template-columns:1fr;justify-items:center}
+.tall header .i{display:none}
+.tall header button{min-width:44px;padding:0;--v:6px}
+.tall header strong{font-size:16px}
+.tall .keep{grid-area:2/1/3/3;font-size:13px}
+.tall .keep.red{grid-area:2/3/3/5}
+.tall .hp{width:100%;height:16px}
+.tall #deck{width:100%;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;padding:8px 5px 0;scrollbar-width:none;overscroll-behavior-x:contain}
+.tall #deck button{flex:0 0 clamp(84px,23vw,116px);touch-action:pan-x}
+.tall #deck button.guided{scroll-margin-inline:6px}
+.tall #deck small{display:none}
+.tall #deck b{font-size:13px}
+.tall #deck strong{font-size:15px!important;margin-right:6px}
+.tall #deck img{padding:8px 5px 10px}
+.tall #map{--fr:16px;top:calc(var(--top) + 3px);bottom:auto;left:4px;width:72px;height:126px;padding:0;display:grid;place-items:center;grid-template:100%/100%}
+.tall #mini{width:104px;height:52px;transform:rotate(-90deg);margin:0;box-shadow:none}
+.tall #map .row{position:absolute;left:64px;top:-8px}
+.tall #map button{--v:6px;min-width:62px}
+.tall #map button .i{display:none}
+.tall #hud>.sound{top:calc(var(--top) + 4px)}
+.tall #rescue{--v:8px;min-height:44px;font-size:14px;right:5px}
+.tall #coach,.tall #placement{top:calc(var(--top) + 3px);bottom:auto;left:1%;transform:none;width:98%;--fr:16px;font-size:14px;padding:2px 4px;justify-content:space-between;z-index:3}
+.tall #coach button,.tall #placement button{--v:6px;min-width:56px;padding:0;font-size:14px}
+.tall #hud:has(#coach:not([hidden]),#placement:not([hidden])) :is(#map,.sound){visibility:hidden}
+.tall #hud>#guide{width:38px}
+.tall aside{--fr:20px;width:min(98%,480px);padding:4px 8px;font-size:13px}
+.tall #info{top:auto;bottom:calc(var(--bottom) + 5px);max-height:27vh;right:50%;transform:translateX(50%)}
+.tall #close{position:sticky;top:0;z-index:1}
+.tall #info .actions{clear:both}
+.tall .actions{padding:2px 0;bottom:-4px}
+.tall .actions button{font-size:13px;--v:6px}
+.tall #hud:has(#info:not([hidden])) #rescue{visibility:visible;bottom:calc(var(--bottom) + 27vh + 8px);right:5px;left:auto}

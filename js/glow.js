@@ -38,7 +38,7 @@ export class Glow {
     const m=ground?this.ring:this.ball,o=this.o
     if(m.count>=m.instanceMatrix.count||power<=0)return
     o.position.set(x,y,z)
-    o.rotation.x=ground?-Math.PI/2:-.83 // 光球朝向鏡頭
+    o.rotation.set(ground?-Math.PI/2:-.83,!ground&&this.tall?-Math.PI/2:0,0,'YXZ') // 光球朝向鏡頭
     o.scale.set(size,size,1)
     o.updateMatrix()
     m.setMatrixAt(m.count,o.matrix)

@@ -58,7 +58,7 @@ export class Feel {
   kick(power,e,own=false){
     const v=this.view
     if(!own){
-      const d=Math.hypot((e.x-v.x)/v.camera.aspect,(e.z-v.z)*.74)/v.distance
+      const d=v.tall?Math.hypot((e.z-v.z)/v.camera.aspect,(e.x-v.x)*.74)/v.distance:Math.hypot((e.x-v.x)/v.camera.aspect,(e.z-v.z)*.74)/v.distance
       power*=Math.max(0,Math.min(1,1.35-d*2.65))
     }
     if(power<=0)return

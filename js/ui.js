@@ -1,3 +1,4 @@
+import {Tutorial} from './tutorial.js'
 import {RACES, BUILDINGS as B, UNITS as U, RULES as R, MAP as M, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
 
 const $ = id => document.getElementById(id)
@@ -5,7 +6,6 @@ const write = (node, value) => { if (node.textContent !== String(value)) node.te
 const money = n => Number(n.toFixed(2))
 const pct = n => Math.round(n * 100) + '%'
 const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
-const notes = ['點選下方兵營，再點綠色空地建造。','點我方兵營，花金幣升級兵種。',`每隔 ${R.incomeInterval} 秒收到金幣，建造兵營能提高收入。`]
 const face = (type,side) => `<img src="ui/b/${type==='chest'&&side.race==='undead'?'chest_u':type}_${side.team?'red':'blue'}.webp" alt="" draggable="false">`
 function counter(atk) {
   const group = sign => Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => armor[key]+'×'+v).join('、') || '無'
@@ -39,6 +39,11 @@ function details(key,race) {
 export class UI {
   constructor(sim, view, start) {
     Object.assign(this, {sim, view, start, menu:true, paused:false, speed:1, buildKey:null})
+    this.tutorial=new Tutorial(sim,new URLSearchParams(location.search))
+    this.studs=Array.from({length:7},()=>$('studs').appendChild(document.createElement('i')))
+    $('teach').hidden=this.tutorial.flags.get('auto')==='1'
+    $('teach').onclick=()=>start(...choices,true)
+    $('undo').onclick=()=>this.clear()
     const choices = ['kingdom','undead','普通']
     const races = Object.keys(RACES)
     ;[races,races,['簡單','普通','困難']].forEach((keys,i) => {
@@ -66,18 +71,20 @@ export class UI {
       view.jump(xs.length ? Math.max(...xs) : 0)
     }
     $('rescue').onclick=()=>sim.rescue(0)
-    $('skip').onclick=()=>{this.skipped=true; $('coach').hidden=true}
+    $('skip').onclick=()=>{this.tutorial.end();this.guide(0)}
     $('cancel').onclick=()=>this.clear()
     window.addEventListener('contextmenu',e=>{e.preventDefault();this.clear()})
     window.addEventListener('keydown',e=>{if(e.key==='Escape')this.clear()})
     $('mini').onclick=e=>{
       const box=$('mini').getBoundingClientRect()
+      if(view.tall)return view.jump((1-2*(e.clientY-box.top)/box.height)*M.halfW,(2*(e.clientX-box.left)/box.width-1)*M.halfH)
       view.jump(((e.clientX-box.left)/box.width*2-1)*M.halfW,((e.clientY-box.top)/box.height*2-1)*M.halfH)
     }
     $('result').oncancel=e=>e.preventDefault()
     $('back').onclick=()=>{
       $('result').close()
       this.menu=true
+      this.guide(0)
       $('hud').hidden=true
       $('title').hidden=false
     }
@@ -88,15 +95,18 @@ export class UI {
     }
   }
   clear() {
+    this.tutorial.debugStep=0
     this.buildKey=this.selected=null
+    this.view.sheet=null
     this.view.building=false
     $('placement').hidden=$('info').hidden=$('tip').hidden=true
     clearTimeout(this.hover)
   }
-  showGame() {
+  showGame(teach=false) {
     this.clear()
     this.menu=this.paused=false
-    if(this.sim.round===1) {this.speed=1; this.skipped=new URLSearchParams(location.search).get('auto')==='1'}
+    if(this.sim.round===1)this.speed=1
+    this.tutorial.start(teach)
     $('title').hidden=true
     $('hud').hidden=false
     $('deck').replaceChildren()
@@ -117,7 +127,7 @@ export class UI {
         tip.hidden=false
         tip.style.left=Math.max(6, Math.min(innerWidth-tip.offsetWidth-6,card.getBoundingClientRect().left))+'px'
       }
-      card.onpointerenter=e=>{if(e.pointerType==='mouse')this.hover=setTimeout(show,320)}
+      card.onpointerenter=e=>{if(e.pointerType==='mouse'&&!this.tutorial.out.hold)this.hover=setTimeout(show,320)}
       card.onpointerdown=e=>{
         hide()
         long=false
@@ -132,18 +142,94 @@ export class UI {
         if(card.classList.contains('poor'))return
         this.buildKey=key
         this.view.building=true
-        $('placement').hidden=false
+        $('placement').hidden=!!this.guiding
         write($('placement').firstElementChild,'選擇空地建造'+nameOf(key,race))
       }
       $('deck').append(card)
     })
     this.update()
+    this.guide(0)
+  }
+  guide(dt){
+    const {step,text,target}=this.tutorial.update(this,dt),v=this.view
+    const active=step&&!this.paused&&!this.menu,coach=$('coach')
+    if(!active&&!this.guiding)return
+    this.guiding=!!active
+    if(coach.hidden===!!active)coach.hidden=!active
+    const placement=$('placement'),undo=$('undo')
+    if(placement.hidden!==(!this.buildKey||!!active))placement.hidden=!this.buildKey||!!active
+    if(undo.hidden===!!this.buildKey)undo.hidden=!this.buildKey
+    if(active){
+      write(coach.querySelector('span'),text)
+      if(this.progress!==step)this.studs.forEach((dot,i)=>dot.classList.toggle('lit',i<step))
+      this.progress=step
+    }
+    const t=active?target:null
+    const node=typeof t==='string'&&t!=='slots'?$(t)||$('deck').querySelector('[data-key="'+t+'"]'):null
+    const arrow=$('guide'),now=performance.now()
+    if(node!==this.point){
+      this.point?.classList.remove('guided')
+      node?.classList.add('guided')
+      this.point=node
+      this.measure=0
+    }
+    const deckTarget=v.tall&&node?.parentNode===$('deck')
+    if(node&&(deckTarget||now>=this.measure||this.width!==v.w||this.height!==v.h)){
+      if(deckTarget&&(!this.measure||this.width!==v.w||this.height!==v.h))
+        node.scrollIntoView({block:'nearest',inline:'nearest'})
+      this.measure=now+200
+      const r=node.getBoundingClientRect()
+      // 升級按鈕在面板裡，箭頭從左邊指，不蓋住說明。
+      const side=t==='upgrade'&&!v.tall
+      arrow.style.left=(side?$('info').getBoundingClientRect().left:r.left+r.width/2)+'px'
+      arrow.style.top=(side?r.top+r.height/2:r.top)+'px'
+    }
+    // 士兵走上路後，避開上方資訊列。
+    if(step===3&&t&&now>=(this.trackAt||0)){
+      this.trackAt=now+200
+      const p=v.project(t.x,t.z)
+      if(p.y<v.h*.44||p.y>v.h*.67||p.x>v.w*.86)
+        v.tall?v.jump(t.x,t.z):v.jump(t.x,t.z-v.distance*.08)
+    }
+    if(t!==this.mark||this.width!==v.w||this.height!==v.h){
+      this.mark=t
+      this.width=v.w
+      this.height=v.h
+      v.tiles=null
+      v.marker=null
+      if(t==='slots'){
+        v.tiles=this.sim.slots.filter(a=>!a.side&&!a.building&&a.z===-3).slice(0,2)
+        if(v.tiles.length<2)v.tiles=this.sim.slots.filter(a=>!a.side&&!a.building&&Math.abs(a.z)===3).slice(0,2)
+        v.marker=v.tiles[0]
+      }else if(t&&typeof t==='object')v.marker=t
+      const a=v.marker
+      if(a){
+        const p=v.project(a.x,a.z)
+        if(t==='slots'||a.slot&&p.x<v.w*.58||p.x<v.w*.2||p.x>v.w*.85||p.y<v.h*.45||p.y>v.h*.64)
+          v.tall?v.jump(a.x,a.z):v.jump(a.x-v.distance*.19,a.z-v.distance*.065)
+      }
+    }
+    // 目標在戰場上時，箭頭每格跟著走；超出畫面就不畫。
+    const m=v.marker
+    let show=!!node
+    if(deckTarget){
+      const x=parseFloat(arrow.style.left)
+      show=x>=0&&x<=v.w
+    }
+    if(m&&!node){
+      const p=v.project(m.x,m.z,v.tiles?.3:m.slot?3.4:m.air?3.6:1.7)
+      show=p.x>0&&p.x<v.w&&p.y>0&&p.y<v.h
+      arrow.style.left=p.x+'px'
+      arrow.style.top=p.y+'px'
+    }
+    arrow.classList.toggle('side',t==='upgrade'&&!v.tall)
+    arrow.toggleAttribute('hidden',!show)
   }
   tap(item) {
     const s=this.sim
     if(this.menu || s.winner!==null)return
     if(this.buildKey && item && 'building' in item && !item.building) {
-      if(s.build(0,this.buildKey,item) && !this.affordable(this.buildKey)) this.clear()
+      if(s.build(0,this.buildKey,item) && (this.guiding||!this.affordable(this.buildKey))) this.clear()
       return
     }
     this.clear()
@@ -151,6 +237,8 @@ export class UI {
     if('building' in item)item=item.building
     if(!item)return
     this.selected=item
+    if(item.slot||item.type==='castle')this.view.sheet=item
+    if(this.view.tall&&this.view.sheet)this.view.focusSheet()
     this.panel()
   }
   affordable(key) {
@@ -202,12 +290,16 @@ export class UI {
     write($('speed'),this.speed+'×')
     write($('pause'),this.paused?'繼續':'暫停')
     if(this.selected)this.status()
+    const v=this.view
+    if(v.tall&&v.sheet){
+      // 手動移動鏡頭時，地塊滑到面板前就收起面板。
+      const a=v.sheet
+      if(v.project(a.x-1.5,a.z).y>=$('info').getBoundingClientRect().top)this.clear()
+    }
     for(const card of $('deck').children){
       card.classList.toggle('poor',!this.affordable(card.dataset.key))
       card.classList.toggle('active',card.dataset.key===this.buildKey)
     }
-    $('coach').hidden=!!(this.skipped||s.round!==1||s.time>=36||this.buildKey||this.selected)
-    if(!$('coach').hidden)write($('coach').firstElementChild,notes[Math.floor(s.time/12)])
     $('rescue').disabled=s.used[0]
     write($('rescue').lastElementChild,s.used[0]?'已救援':'緊急救援')
     if(performance.now()-this.lastUpdate<90 && this.lastUpdate>=0)return
@@ -252,6 +344,7 @@ export class UI {
     c.strokeStyle='#fff2ba'
     c.lineWidth=.6
     const w=this.view.distance*.768*this.view.camera.aspect, h=this.view.distance*.94
+    if(this.view.tall)return c.strokeRect(this.view.x-h/2,this.view.z-w/2,h,w)
     c.strokeRect(this.view.x-w/2,this.view.z-h/2,w,h)
   }
 }
