@@ -19,6 +19,11 @@ const cast={both:['castle_k','castle_u'],human:['b_marks','b_mortar','b_crus','b
 cast.elves=Object.keys(elves)
 // 矮建築在前，高建築及主城在後。
 cast.elf_buildings=['e_vault','e_moon','e_unicorn','e_life','e_dance','e_bow','e_tree','e_horn','e_wind','e_star','e_thorn','castle_e']
+const heroes={erin:'晨曦女將 艾琳',mor:'霜骨巫王 莫爾'}
+cast.heroes=Object.keys(heroes)
+Object.assign(soldiers.kind,{heroes:'英雄 3 位'},heroes)
+const extra={skill1:'技能一',skill2:'技能二',enter:'登場'}
+const isHero=()=>state.kind==='heroes'||state.kind in heroes
 const state={set:q.get('set')==='unit'?'unit':'house',kind:'both',clip:'auto',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
@@ -70,6 +75,11 @@ function resize(){
    camera.position.set(0,.4+dist*.95,dist*.3);camera.lookAt(0,.4,0)
   }else{camera.position.set(0,1.25+dist*.36,dist*.93);camera.lookAt(0,1.25,0)}
  }else{
+  if(isHero()){
+   const d=Math.max(6.2,(state.kind==='heroes'?10.8:4.8)*h/w)/zoom
+   camera.position.set(0,1.65+d*.21,d*.978);camera.lookAt(0,1.65,0)
+   camera.updateProjectionMatrix();return
+  }
   const elf=state.kind in elves
   const dist=Math.max(elf?5.85:4.6,(cast[state.kind]?cast[state.kind].length>3?10.8:9.4:elf||/griffin|golem/.test(state.kind)?6.2:4.4)*h/w)/zoom
   camera.position.set(0,1+dist*.255,dist*.967);camera.lookAt(0,1,0)
@@ -81,6 +91,7 @@ function rebuild(){
  $('#view').textContent=game?'回轉台':'遊戲視角'
  $('#view').setAttribute('aria-pressed',game)
  base.visible=!game;field.visible=game
+ base.scale.setScalar(state.kind==='heroes'?1.48:1)
  const bound=game?13:3.6
  Object.assign(key.shadow.camera,{left:-bound,right:bound,top:bound,bottom:-bound});key.shadow.camera.updateProjectionMatrix()
  units.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
@@ -88,8 +99,8 @@ function rebuild(){
  const list=cast[state.kind]||[state.kind],both=list.length>1
  if(state.set==='house')houseScene(list)
  else for(const kind of list){
-  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vamp|banshee|golem/.test(kind),side=dead?1:-1
-  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vamp|banshee|golem/.test(k)===dead),row=same.indexOf(kind)
+  const n=list.indexOf(kind),dead=/zombie|choker|necro|skeleton|plague|vamp|banshee|golem|^mor$/.test(kind),side=dead?1:-1
+  const same=list.filter(k=>/zombie|choker|necro|skeleton|plague|vamp|banshee|golem|^mor$/.test(k)===dead),row=same.indexOf(kind)
   // 超過三隻時前後交錯，避免互相擋住。
   const crowd=list.length>3,spot=both?n-(list.length-1)/2:0
   for(let i=0;i<(game?6:1);i++){
@@ -98,7 +109,7 @@ function rebuild(){
    g.rotation.y=game?-side*Math.PI/2:-spot*.22
    g.position.x=spot*(crowd?(list.length>7?5.8:list.length>5?5.2:4.5)/(list.length-1):2.05)+(list.length===3&&kind==='golem'?.25:0)
    g.position.z=crowd?(n%2?-.6:.5):0
-   g.scale.setScalar(SIZE[kind])
+   g.scale.setScalar(SIZE[kind]);if(state.kind==='heroes')g.position.x=spot*2.52
    if(!game&&state.kind==='elves'){
     g.scale.multiplyScalar(.55)
     g.position.set((n%4-1.5)*1.14,0,n<4?.85:-.87)
@@ -139,14 +150,20 @@ function draw(){
  const clips=['idle','walk','attack','hit','death'],lengths=[2.4,3.72,3.3,2.2,2.46]
  let anim=state.clip,t=time
  if(anim==='auto'){
+  if(isHero()){
+   clips.splice(3,0,'skill1','skill2');lengths.splice(3,0,1.6,1.4)
+   lengths[lengths.length-1]=2.5
+   clips.unshift('enter');lengths.unshift(1.5)
+  }
   if(state.kind==='priestess'){clips.splice(3,0,'heal');lengths.splice(3,0,1.65)}
   let i=0;t%=lengths.reduce((a,b)=>a+b)
   while(i<clips.length-1&&t>=lengths[i])t-=lengths[i++]
   anim=clips[i]
  }
+ if(isHero()&&state.clip!=='auto')t%=({skill1:1.6,skill2:1.4,enter:1.5,death:2.5,hit:1.1}[anim]||Infinity)
  world.rotation.y=game?0:angle
  for(const {group,update,side,i,row} of actors){
-  if(game)group.position.x=side*(((cast[state.kind]?-.87:2.1)+row*3.7)+Math.floor(i/3)*1.84+1.9-time*1.3%3.8)
+  if(game)group.position.x=side*(((cast[state.kind]?-.87:2.1)+row*3.7)+Math.floor(i/3)*1.84+1.9-time*(isHero()?.75*1.35*.78:1.3)%3.8)
   update(game?'walk':anim,game?time+i*.137:t)
  }
  renderer.render(scene,camera)
@@ -168,9 +185,9 @@ function drawHouses(){
  renderer.render(scene,camera)
 }
 function menu(key){
- const choices=key==='clip'&&state.kind==='priestess'?{...options.clip,heal:'治療'}:options[key],row=$('#'+key)
+ const choices=key==='clip'&&isHero()?{...options.clip,...extra}:key==='clip'&&state.kind==='priestess'?{...options.clip,heal:'治療'}:options[key],row=$('#'+key)
  if(key==='kind')row.style.gridTemplateColumns=state.set==='unit'?'repeat(4,1fr)':''
- if(key==='clip')row.style.gridTemplateColumns=state.kind==='priestess'?'repeat(5,1fr) 1.6fr 1fr':''
+ if(key==='clip')row.style.gridTemplateColumns=isHero()?'repeat(5,1fr)':state.kind==='priestess'?'repeat(5,1fr) 1.6fr 1fr':''
  row.textContent=''
  let chips=row
  if(key==='kind'){chips=document.createElement('p');}
@@ -182,11 +199,11 @@ function menu(key){
   ;(key==='kind'&&!cast[id]?chips:row).append(button)
   button.onclick=()=>{
    state[key]=id
-   if(key==='kind'&&cast[id])chips.scrollLeft=id==='elves'?chips.querySelector('[data-elf]').offsetLeft-chips.firstChild.offsetLeft:0
+   if(key==='kind'&&cast[id])chips.scrollLeft=id==='heroes'?chips.scrollWidth:id==='elves'?chips.querySelector('[data-elf]').offsetLeft-chips.firstChild.offsetLeft:0
    for(const item of row.querySelectorAll('button'))item.setAttribute('aria-pressed',item===button)
    if(key==='set'){pick();menu('kind');menu('clip');game=false;time=0;zoom=1;angle=0}
    if(key==='clip'){if(state.set==='unit')game=false;time=0}
-   if(key==='kind'){zoom=1;angle=0;if(state.clip==='heal'&&id!=='priestess')state.clip='idle';menu('clip')}
+   if(key==='kind'){if(!isHero()&&state.clip in extra)state.clip='idle';time=0;zoom=1;angle=0;if(state.clip==='heal'&&id!=='priestess')state.clip='idle';menu('clip')}
    rebuild()
   }
  }
@@ -198,6 +215,7 @@ function pick(){
 }
 pick()
 for(const key of ['kind','clip','team'])if(Object.hasOwn(options[key],q.get(key)))state[key]=q.get(key)
+if(isHero()&&Object.hasOwn(extra,q.get('clip')))state.clip=q.get('clip')
 if(state.kind==='priestess'&&q.get('clip')==='heal')state.clip='heal'
 for(const key of Object.keys(options))menu(key)
 $('#view').onclick=()=>{game=!game;rebuild()}

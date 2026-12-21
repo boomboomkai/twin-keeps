@@ -1,7 +1,7 @@
 import {MAPS} from './maps.js'
-import {RACES} from './data.js'
+import {RACES,HEROES} from './data.js'
 
-// 首頁與「對戰準備」頁。choices 依序是：我方、敵方、難度、事件、地圖。
+// 首頁與「對戰準備」頁。choices 依序是：我方、敵方、難度、事件、地圖、英雄。
 const $=id=>document.getElementById(id)
 const races=Object.keys(RACES),levels=['簡單','普通','困難']
 const looks={kingdom:['castle_k','crusader'],undead:['castle_u','vampire'],elf:['castle_e','unicorn']}
@@ -37,7 +37,7 @@ export function raceCards(team,chosen,choose){
 export class Menu{
   constructor(flags,changed){
     this.changed=changed
-    this.choices=['kingdom','undead','普通','關','plain']
+    this.choices=['kingdom','undead','普通','關','plain','開']
     this.remember=flags.get('debug')!=='1'&&flags.get('auto')!=='1'
     if(this.remember)this.load()
     else [flags.get('blue')||flags.get('race'),flags.get('red')||flags.get('enemy')].forEach((r,i)=>{if(races.includes(r))this.choices[i]=r})
@@ -48,13 +48,14 @@ export class Menu{
   load(){
     try{
       const saved=JSON.parse(localStorage.getItem(key))
-      const valid=[races,races,levels,['關','開'],MAPS.map(m=>m.id)]
+      const valid=[races,races,levels,['關','開'],MAPS.map(m=>m.id),['關','開']]
       valid.forEach((list,i)=>{if(list.includes(saved?.[i]))this.choices[i]=saved[i]})
     }catch{}
   }
   set(i,value){
     if(this.choices[i]===value)return
     this.choices[i]=value
+    this.showHeroes?.()
     this.changed()
     if(this.remember)try{localStorage.setItem(key,JSON.stringify(this.choices))}catch{}
   }
@@ -94,12 +95,26 @@ export class Menu{
     }
     events.onclick=()=>{this.set(3,c[3]==='開'?'關':'開');show()}
     show()
+    const heroes=document.createElement('button')
+    heroes.className='switch heroes'
+    heroes.setAttribute('role','switch')
+    this.showHeroes=()=>{
+      const unavailable=c.slice(0,2).includes('elf'),on=c[5]==='開'&&!unavailable
+      heroes.disabled=unavailable
+      heroes.setAttribute('aria-checked',on)
+      heroes.innerHTML='<span>英雄<small>'+(unavailable?'精靈參戰，雙方英雄停用':HEROES.erin.appear+' 秒登場，倒下後復活')+'</small></span><i class="knob">'+(on?'開':'關')+'</i>'
+    }
+    heroes.onclick=()=>this.set(5,c[5]==='開'?'關':'開')
+    this.showHeroes()
+    const switches=document.createElement('div')
+    switches.className='switches'
+    switches.append(events,heroes)
     $('options').replaceChildren(
       this.field('我方陣營','mine',raceCards('blue',c[0],r=>this.set(0,r))),
       this.field('敵方陣營','foe',raceCards('red',c[1],r=>this.set(1,r))),
       this.field('難度','level',this.group('segments',levels.map(l=>[l,l]),2)),
       this.field('地圖','maps',this.group('charts',MAPS.map(m=>[m.id,chart(m.id)+'<b>'+m.name+'</b>',m.name+(m.description?'，'+m.description:'')]),4)),
-      events)
+      switches)
   }
   // 首頁三張模式卡；對戰卡畫出上次選的兩個陣營。
   home(records,stars,total){

@@ -21,6 +21,9 @@ export class Tutorial {
       if(mode==='0'||f.get('debug')==='1'||this.done)return
       try{if(this.storage().getItem(key)==='done')return}catch{}
     }
+    // 包含第一次遊玩的自動教學；之後同一場的各回合也不出英雄。
+    if(this.sim.mode?.heroes)this.sim.mode.heroes=false
+    delete this.sim.heroes
     this.cards=RACES[this.sim.races[0]].build.filter(camp)
     this.first=this.soldier=this.walk=null
     this.upgraded=this.warned=this.late=false

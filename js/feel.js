@@ -98,8 +98,11 @@ export class Feel {
     const float=label.animate([{opacity:1},{opacity:0,transform:this.reduced?'none':'translateY(-24px)'}],850)
     float.onfinish=()=>label.remove()
   }
-  event({type,entity:e,target,gain}){
+  event({type,entity:e,target,gain,skill}){
     if(!this.enabled||!e)return
+    // 模型已有技能特效；接觸時只給輕微震動，避免遮住主動作。
+    if(type==='heroSkill'&&skill===0&&!this.reduced)this.kick(.42,e)
+    if(type==='heroImpact'&&!this.reduced)this.kick(.18,target||e)
     if(type==='impact')this.spell(UNITS[e.type]?.proj||'thorn',target)
     if(type==='spring')this.spell(type,e)
     if(type==='heal'||type==='charge')this.spell(type,target,gain)

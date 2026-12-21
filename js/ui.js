@@ -3,7 +3,7 @@ import {Menu} from './menu.js'
 import {allowed} from './modes.js'
 import {loadRecords} from './records.js'
 import {Tutorial} from './tutorial.js'
-import {buildingModel,RACES, BUILDINGS as B, UNITS as U, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
+import {buildingModel,RACES,HEROES, BUILDINGS as B, UNITS as U, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
 
 const $ = id => document.getElementById(id)
 const write = (node, value) => { if (node.textContent !== String(value)) node.textContent = value }
@@ -12,6 +12,7 @@ const pct = n => Math.round(n * 100) + '%'
 const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
 const art = (type,side) => `ui/b/${buildingModel(type,side.race)}_${side.team?'red':'blue'}.webp`
 const face = (type,side) => `<img src="${art(type,side)}" alt="" draggable="false">`
+const heroSkill=d=>d.damage?'範圍傷害 '+d.damage+' · '+(d.stun?'暈眩 '+d.stun+' 秒':'緩速 '+pct(d.slow)+' · '+d.slowDuration+' 秒'):d.count?'召喚 '+d.count+' 隻骷髏兵':'友軍攻移速 ×'+d.haste+' · '+d.buff+' 秒'
 function counter(atk) {
   const group = sign => Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => armor[key]+'×'+v).join('、') || '無'
   return `<div class="good">剋制　${group(1)}</div><div class="weak">弱勢　${group(-1)}</div>`
@@ -99,7 +100,7 @@ export class UI {
     }
     $('again').onclick=()=>{
       $('result').close()
-      if(sim.mode?.kind||sim.wins.includes(sim.winsNeeded)) this.screens.play(sim.mode?.kind||'battle',{race:sim.races[0],level:sim.mode?.level,map:sim.map.id,events:!!sim.mode?.eventsInterval})
+      if(sim.mode?.kind||sim.wins.includes(sim.winsNeeded)) this.screens.play(sim.mode?.kind||'battle',{race:sim.races[0],level:sim.mode?.level,map:sim.map.id,events:!!sim.mode?.eventsInterval,heroes:!!sim.mode?.heroes})
       else {sim.nextRound(); view.jump(-sim.map.castleX); this.showGame()}
     }
   }
@@ -271,6 +272,14 @@ export class UI {
     const a=this.selected,s=this.sim,b=B[a.type],u=U[a.type], own=a.side===0 && b, up=own && b.upg?.[0]
     const info=$('info')
     info.hidden=false
+    if(a.hero){
+      const h=HEROES[a.type]
+      info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${a.side?'敵方':'我方'} · ${h.fullName||h.name}</h3><div id="status"></div><div class="hero-skills">${h.skills.map((d,i)=>`<div><b>${d.name}</b> <span id="heroCd${i}"></span><br><small>${heroSkill(d)}</small></div>`).join('')}</div><small>自動施放 · 倒下後於主城復活</small>`
+      $('close').onclick=()=>this.clear()
+      info.scrollTop=0
+      this.status()
+      return
+    }
     info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${u?'':face(a.type,{race:s.races[a.side],team:a.side})}${a.side?'敵方':'我方'} · ${b?nameOf(a.type,s.races[a.side]):u?.name||'主城'}</h3>
       <div id="status"></div>${b?'建築甲 '+BUILDING_DEF+' · 投資 '+a.spent+' 金<hr>'+describe(b):u?stats(u):'建築甲 '+R.castleArmor}
       ${up?'<hr><b>升級後 · '+B[up].name+'</b><br>'+describe(B[up]):''}
@@ -282,7 +291,15 @@ export class UI {
     this.status()
   }
   status(){
-    const a=this.selected
+    let a=this.selected
+    if(a.hero){
+      const h=this.sim.heroes?.find(h=>h.side===a.side)
+      if(!h){this.clear();return}
+      if(h.unit?.hp>0&&h.unit!==a)this.selected=a=h.unit
+      write($('status'),a.hp>0?`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`:'倒下 · 復活 '+Math.max(0,Math.ceil(h.at-this.sim.time))+' 秒')
+      HEROES[a.type].skills.forEach((d,i)=>write($('heroCd'+i),a.hp<=0?'倒下':this.sim.time<(a.skillReady?.[i]??0)?'冷卻 '+Math.ceil(a.skillReady[i]-this.sim.time)+' 秒':'就緒'))
+      return
+    }
     if(a.hp<=0 || (a.slot && a.slot.building!==a)){this.clear();return}
     const b=B[a.type]
     write($('status'),`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`+(a.remaining>0?' · 施工 '+Math.ceil(a.remaining)+' 秒':b?.unit?' · 出兵 '+Math.ceil(a.timer)+' 秒':''))

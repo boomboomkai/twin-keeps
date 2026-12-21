@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js'
-import { UNITS, BUILDINGS } from './data.js'
+import { UNITS, HEROES, BUILDINGS } from './data.js'
 import { DT } from './sim.js'
 import { Troops, deathTime } from './troops.js'
 import { Houses, FALL_TIME } from './houses.js'
@@ -380,18 +380,18 @@ export class View {
     let found=null,best=Infinity
     const all=[...s.castles,...s.buildings,...s.units]
     for(const e of all){
-      const unit=UNITS[e.type],k=this.troops.scale
-      const d=unit?this.hitBox(e.x,e.z,.55*k,unit.air?1.2:0,(unit.air?3.4:1.9)*k)
+      const unit=UNITS[e.type]||HEROES[e.type],box=unit&&this.troops.hitBounds(e.type)
+      const d=unit?this.hitBox(e.x,e.z,box.half,box.low,box.high)
         :this.houses.hit(this.ray,e,s.races)
       if(d<best){best=d;found=e}
     }
     if(found)return found
     // 沒正中時，先看腳下的地塊（施工中的建築還很矮），再選手指範圍內最近的。
-    const under=p&&all.find(e=>!UNITS[e.type]&&Math.max(Math.abs(e.x-p.x),Math.abs(e.z-p.z))<(e.type==='castle'?2.9:1.5))
+    const under=p&&all.find(e=>!(UNITS[e.type]||HEROES[e.type])&&Math.max(Math.abs(e.x-p.x),Math.abs(e.z-p.z))<(e.type==='castle'?2.9:1.5))
     if(under)return under
     best=this.touch?24:12
     for(const e of all){
-      const unit=UNITS[e.type],c=this.project(e.x,e.z,unit?(unit.air?2.3:.8):1.2)
+      const unit=UNITS[e.type]||HEROES[e.type],c=this.project(e.x,e.z,unit?(unit.air?2.3:.8):1.2)
       const d=Math.hypot(x-c.x,y-c.y)
       if(d<best){best=d;found=e}
     }
@@ -461,7 +461,7 @@ export class View {
     else this.put('bar',color,x+offset,y,z+row,w,h,depth)
   }
   bar(e,x,y,z,w,progress) {
-    if(this.tall&&!UNITS[e.type]){x+=e.z-z;z=e.z}
+    if(this.tall&&!(UNITS[e.type]||HEROES[e.type])){x+=e.z-z;z=e.z}
     const fill=clamp(e.hp/e.maxHp,0,1)*w
     this.strip(0x3e2821,x,y,z,w+.08,.065,.23)
     if(fill>0)this.strip(e.side?0xff5c42:0x65caff,x,y+.035,z,fill,.04,.155,(fill-w)/2)
@@ -485,7 +485,7 @@ export class View {
     if(dead)return
     const scale=this.troops.scale
     this.put('round',0x8f874d,x,.027+floor,z,.95*scale,.036,.85*scale)
-    if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)*(e.boss?1.5:1)+floor,z,1.15*scale*(e.boss?1.6:1))
+    if(e.hero||e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)*(e.boss?1.5:1)+floor,z,1.15*scale*(e.hero?1.5:e.boss?1.6:1))
   }
   effect({type,entity:e,target,side}) {
     if(type==='income')this.paid[side]=this.sim.time

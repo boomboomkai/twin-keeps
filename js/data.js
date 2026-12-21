@@ -113,3 +113,28 @@ export function buildingModel(type,race){
   if(type==='chest')return {undead:'chest_u',elf:'e_vault'}[race]||type
   return type
 }
+
+// 英雄獨立於兵營兵種；所有英雄平衡值與動畫秒數集中在此。
+export const HEROES = {
+  // 普攻沿用傷害／護甲表；技能一只打地面單位，不傷建築，避免英雄獨拆主城。
+  // appear／revive：每回合登場與復活秒數；reward：擊殺者獲得的金幣。
+  // pressureWeight：敵軍壓力＝1＋此值／(離我城距離＋1)，僅統計己方半場。
+  // contact／duration：動畫接觸／全長；cd 從起手計時，暈眩中斷不退還。
+  // minTargets：技能一至少兩敵；鼓舞至少三友軍且附近有敵；召集附近有敵才用。
+  erin: {name:'晨曦女將 艾琳',short:'艾琳',race:'kingdom',hp:1500,atk:'hero',dmg:[65,85],
+    cd:2,range:1,speed:2.3,armor:'heavy',def:6,radius:.68,reward:25,
+    appear:60,revive:45,enter:1.5,attackContact:.62,attackDuration:1.65,death:2.5,
+    pressureDepth:0,pressureWeight:10,
+    skills:[
+      {name:'聖光震擊',description:'範圍傷害與短暈眩',cd:16,contact:.8,duration:1.6,radius:2.6,damage:75,stun:1.2,minTargets:2},
+      {name:'鼓舞',description:'附近友軍移動與攻擊加速',cd:22,contact:.7,duration:1.4,radius:4.5,buff:6,haste:1.2,minTargets:3,enemyRadius:7}
+    ]},
+  mor: {name:'霜骨巫王 莫爾',short:'莫爾',race:'undead',hp:1300,atk:'magic',dmg:[60,80],
+    cd:2,range:3.2,speed:2.1,armor:'none',def:4,radius:.68,reward:25,
+    appear:60,revive:45,enter:1.5,attackContact:.62,attackDuration:1.65,death:2.5,
+    pressureDepth:0,pressureWeight:10,
+    skills:[
+      {name:'寒霜新星',description:'範圍傷害與緩速',cd:16,contact:.8,duration:1.6,radius:2.6,damage:75,slow:.3,slowDuration:4,minTargets:2},
+      {name:'亡者召集',description:'召喚三隻骷髏兵',cd:22,contact:.7,duration:1.4,count:3,spacing:.65,enemyRadius:7,minTargets:1}
+    ]}
+}

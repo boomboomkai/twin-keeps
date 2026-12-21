@@ -1,6 +1,6 @@
 import {routes} from './maps.js'
 import {allowed} from './modes.js'
-import { BUILDINGS as B, UNITS as U, RACES, DAMAGE_TABLE as D } from './data.js'
+import { BUILDINGS as B, UNITS as U, HEROES, RACES, DAMAGE_TABLE as D } from './data.js'
 
 // 只讀取公開戰況。所有花費、施工與技能冷卻都由模擬器裁定。
 export class AI {
@@ -49,7 +49,7 @@ export class AI {
     for (const e of s.units) {
       if (e.side === side || e.hp <= 0) continue
       enemies++
-      count(U[e.type], 1)
+      count(U[e.type]||HEROES[e.type], 1)
       const depth = side ? e.x : -e.x
       if (depth > 0 && e.hp <= 700) kills++
       if (depth > 6) pressure[e.lane] += depth > 22 ? 2 : 1

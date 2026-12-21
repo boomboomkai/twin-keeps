@@ -1,7 +1,7 @@
 import {mapFor,nearestLane,routes} from './maps.js'
 import {allowed,EVENTS,eventDraw,wavePlan,reach as effectiveRange} from './modes.js'
 import {resetStats,stats} from './records.js'
-import {RULES as R, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF} from './data.js'
+import {RULES as R, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF, HEROES as H} from './data.js'
 
 export const DT = 1/20
 export function tax(gross) {
@@ -17,6 +17,7 @@ const distance2 = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2
 const cell = (x,z) => Math.floor(x/5)+32*Math.floor(z/5)
 const laneZ = (M,x,lane) => M.laneZ[lane]*Math.min(1,Math.max(0,(M.castleX-Math.abs(x))/(M.castleX-M.convergeX)))
 const canHit = (a,b) => !b.air || (!a.noAir && (a.air || a.range>1))
+const unitData = type => U[type] || H[type]
 function alive(a){return a.hp>0}
 
 export class Sim {
@@ -45,6 +46,7 @@ export class Sim {
     const M=this.map
     delete this.mine
     if(M.features.mine)this.mine={owner:null,challenger:null,ticks:0}
+    delete this.heroes
     resetStats(this)
     this.round++
     this.winner=null
@@ -81,6 +83,12 @@ export class Sim {
       }
       this.events.length=0
     }
+    // 未開啟時不增加狀態欄位，保留既有模式的完整狀態雜湊。
+    if(this.mode?.heroes===true&&!this.mode.kind&&!this.races.includes('elf'))
+      this.heroes=this.races.map((race,side)=>{
+        const type=Object.keys(H).find(k=>H[k].race===race)
+        return {side,type,unit:null,at:H[type].appear}
+      })
     return true
   }
   gain(side,amount){
@@ -214,11 +222,12 @@ export class Sim {
     return true
   }
   spawn(side,type,x,z,lane=nearestLane(this.map,z)){
-    const d=U[type]
-    const u=this.entity(side,type,x,z,d.hp,type==='golem'?.58:type==='skeleton'?.34:.5)
+    const d=unitData(type)
+    const u=this.entity(side,type,x,z,d.hp,H[type]?.radius??(type==='golem'?.58:type==='skeleton'?.34:.5))
     Object.assign(u,{lane,armor:d.armor,def:d.def,air:!!d.air,target:null,
       expires:this.time+(d.life||Infinity),raiseAt:this.time+(d.raise||Infinity),
       poison:0,poisonTicks:0,stun:0,slow:0,slowUntil:0,dx:0,dz:0,joining:Math.abs(z-laneZ(this.map,x,lane))>1})
+    if(H[type])Object.assign(u,{hero:true,skillReady:d.skills.map(()=>this.time)})
     stats(this,side).spawned++
     this.units.push(u)
     this.emit('spawn',u)
@@ -230,10 +239,16 @@ export class Sim {
     t.hp=Math.max(0,t.hp-amount)
     this.emit('hit',t)
     if(!alive(t)){
-      if(U[t.type]){
+      if(unitData(t.type)){
         if(!expired){const s=stats(this,1-t.side);s.kills++;if(t.air)s.air++}
-        if(!t.air && !U[t.type].summoned)this.corpses.push({x:t.x,z:t.z,lane:t.lane,end:this.time+15})
+        if(!t.air && !t.hero && !U[t.type].summoned)this.corpses.push({x:t.x,z:t.z,lane:t.lane,end:this.time+15})
         this.emit('death',t)
+        if(t.hero){
+          const h=this.heroes?.[t.side]
+          if(h){h.at=this.time+H[t.type].revive;h.unit=t}
+          if(!expired)this.gain(1-t.side,H[t.type].reward)
+          this.emit('heroDeath',t)
+        }
       }else{
         if(t.slot)t.slot.building=null
         this.emit('destroyed',t)
@@ -270,19 +285,25 @@ export class Sim {
     if(d.crit && this.random()<d.crit[0])roll*=d.crit[1]
     if(d.bash && this.random()<d.bash[0]){
       roll+=d.bash[1]
-      if(U[t.type])t.stun=Math.max(t.stun,this.time+d.bash[2])
+      if(unitData(t.type))t.stun=Math.max(t.stun,this.time+d.bash[2])
     }
-    if(U[a.type]&&this.mode?.damageFactor)roll*=this.mode.damageFactor
+    if(unitData(a.type)&&this.mode?.damageFactor)roll*=this.mode.damageFactor
     const dealt=Math.min(t.hp,damage(roll,d.atk||'siege',t.armor,t.def+t.aura))
     if(d.proj==='moon'||d.proj==='thorn'||d.proj==='arrow'&&U[a.type])this.emit('impact',a,t)
     this.hurt(t,dealt)
     if(d.lifesteal && alive(a))a.hp=Math.min(a.maxHp,a.hp+dealt*d.lifesteal)
-    if(U[t.type]){
+    if(unitData(t.type)){
       if(d.poison){t.poison=d.poison[0]*(this.mode?.damageFactor??1);t.poisonTicks=Math.round(d.poison[1]/DT)}
       if(d.slow){t.slow=d.slow[0];t.slowUntil=this.time+d.slow[1]}
     }
   }
   attack(a,t,d){
+    if(a.hero){
+      this.heroAction(a,'attack',d.attackContact,d.attackDuration,t)
+      a.timer=d.cd
+      this.emit('attack',a,t)
+      return
+    }
     this.emit('attack',a,t)
     a.timer=d.cd
     if(d.charge){
@@ -311,7 +332,7 @@ export class Sim {
     if(p.lob)this.emit('blast',{x:p.tx,z:p.tz,weapon:a.type,side:a.side})
     if(!d.splash)this.strike(a,t,d)
     else for(const group of [this.units,this.buildings,this.castles])for(const b of group){
-      if(b.side!==a.side && (b.x-p.tx)**2+(b.z-p.tz)**2<=(d.splash+(U[b.type]?0:b.r))**2)this.strike(a,b,d)
+      if(b.side!==a.side && (b.x-p.tx)**2+(b.z-p.tz)**2<=(d.splash+(unitData(b.type)?0:b.r))**2)this.strike(a,b,d)
     }
     return false
   }
@@ -348,12 +369,90 @@ export class Sim {
       else b.timer=0
     }
   }
+  // 只於登場／復活選路：己方半場敵軍依離城距離加權，否則跟隨最多友軍。
+  heroLane(side,type){
+    const d=H[type],pressure=this.map.laneZ.map(()=>0),own=pressure.slice()
+    for(const u of this.units)if(alive(u)){
+      if(u.side===side)own[u.lane]++
+      else if(u.x*dir(side)<d.pressureDepth)
+        pressure[u.lane]+=1+d.pressureWeight/(1+Math.sqrt(distance2(u,this.castles[side])))
+    }
+    const scores=pressure.some(n=>n>0)?pressure:own
+    return scores.indexOf(Math.max(...scores)) // 同分固定上路，不消耗亂數。
+  }
+  heroArrivals(){
+    for(const h of this.heroes){
+      if(h.unit&&alive(h.unit)||this.time<h.at)continue
+      const revived=!!h.unit,d=H[h.type],lane=this.heroLane(h.side,h.type),c=this.castles[h.side]
+      const u=this.spawn(h.side,h.type,c.x,c.z,lane)
+      h.unit=u;h.at=Infinity
+      this.heroAction(u,'enter',d.enter,d.enter)
+      this.events.push({type:'heroEnter',entity:u,revived})
+    }
+  }
+  heroAction(u,clip,contact,duration,target=null){
+    u.action={clip,start:this.time,contact:this.time+contact,end:this.time+duration,target,done:false}
+    u.dx=u.dz=0
+  }
+  heroNear(u,radius,side){
+    return this.units.filter(v=>v!==u&&v.side===side&&alive(v)&&distance2(u,v)<=radius**2)
+  }
+  heroCast(u){
+    const d=H[u.type]
+    for(let i=0;i<d.skills.length;i++){
+      if(this.time<u.skillReady[i])continue
+      const k=d.skills[i]
+      const enemies=this.heroNear(u,k.enemyRadius??k.radius,1-u.side)
+      const worthwhile=i===0?enemies.filter(v=>!v.air).length>=k.minTargets:
+        u.type==='erin'?enemies.length>0&&this.heroNear(u,k.radius,u.side).filter(v=>this.time>=(v.hasteUntil||0)).length>=k.minTargets:
+        enemies.length>=k.minTargets
+      if(!worthwhile)continue
+      u.skillReady[i]=this.time+k.cd
+      this.heroAction(u,'skill'+(i+1),k.contact,k.duration)
+      return true
+    }
+    return false
+  }
+  heroAct(u){
+    const a=u.action
+    if(!a)return false
+    u.dx=u.dz=0
+    if(this.time<u.stun&&a.clip!=='enter'){u.action=null;return true}
+    if(!a.done&&this.time+1e-8>=a.contact){
+      a.done=true
+      const d=H[u.type]
+      if(a.clip==='attack'){
+        // 接觸時確認距離；20 Hz 模擬在起手後 .65 秒處理 .62 秒的命中。
+        if(alive(a.target)&&distance2(u,a.target)<=(d.range+a.target.r)**2)this.strike(u,a.target,d)
+        this.emit('heroImpact',u,a.target)
+      }else if(a.clip.startsWith('skill')){
+        const i=Number(a.clip.slice(-1))-1,k=d.skills[i]
+        if(i===0){
+          for(const v of this.heroNear(u,k.radius,1-u.side))if(!v.air){
+            this.hurt(v,damage(k.damage,d.atk,v.armor,v.def+v.aura))
+            if(k.stun)v.stun=Math.max(v.stun,this.time+k.stun)
+            if(k.slow){v.slow=Math.max(this.time<v.slowUntil?v.slow:0,k.slow);v.slowUntil=this.time+k.slowDuration}
+          }
+        }else if(u.type==='erin'){
+          for(const v of [u,...this.heroNear(u,k.radius,u.side)]){v.haste=k.haste;v.hasteUntil=this.time+k.buff}
+        }else{
+          for(let j=0;j<k.count;j++){
+            const v=this.spawn(u.side,'skeleton',u.x+dir(u.side)*k.spacing,u.z+(j-(k.count-1)/2)*k.spacing,u.lane)
+            v.heroSummon=u.id
+          }
+        }
+        this.events.push({type:'heroSkill',entity:u,skill:i})
+      }
+    }
+    if(this.time+1e-8>=a.end){u.action=null;return false}
+    return true
+  }
   // 每四步分批索敵，近距離推擠每步更新。
   move(u){
-    const d=U[u.type], sign=dir(u.side)
+    const d=unitData(u.type), sign=dir(u.side)
     const event=this.special?.active
     const range=effectiveRange(d,this.mode,event)
-    const pace=event?.speed??1
+    const pace=(event?.speed??1)*(this.time<(u.hasteUntil||0)?u.haste:1)
     const scan=(this.tick+u.id)%4===0 || (u.target && !alive(u.target))
     const reach=Math.max(5,range+1), radius=scan?reach:1.2
     let best=reach**2,target=null,sx=0,sz=0
@@ -386,7 +485,13 @@ export class Sim {
       u.target=target
     }
     const t=u.target
-    u.timer=Math.max(0,u.timer-DT*pace)
+    if(u.hero){
+      // 動作期間不滑步；暈眩取消尚未接觸的攻擊，冷卻仍然消耗。
+      u.timer=Math.max(0,u.timer-DT*pace)
+      if(this.heroAct(u))return
+      if(this.time>=u.stun&&this.heroCast(u))return
+    }
+    if(!u.hero)u.timer=Math.max(0,u.timer-DT*pace)
     if(this.time>=u.stun){
       if(d.heal && scan && this.tick>=(u.healAt||0))this.tend(u,d.heal)
       if(this.time>=u.raiseAt){this.raise(u,false);u.raiseAt=this.time+d.raise}
@@ -411,6 +516,7 @@ export class Sim {
     if(this.winner!==null)return
     const M=this.map
     this.time=++this.tick/20
+    if(this.heroes)this.heroArrivals()
     if(this.mode?.eventsInterval)this.battlefield()
     if(this.mode?.waves&&this.time%this.mode.waves.interval===0)this.wave(this.mode.waves)
     this.corpses=this.corpses.filter(c=>c.end>this.time)
@@ -425,8 +531,8 @@ export class Sim {
       this.grid.get(key).push(u)
       u.aura=0
     }
-    for(const a of this.units)if(U[a.type].armorAura && alive(a)){
-      for(const b of this.units)if(b.side===a.side && distance2(a,b)<=36)b.aura=Math.max(b.aura,U[a.type].armorAura)
+    for(const a of this.units)if(unitData(a.type).armorAura && alive(a)){
+      for(const b of this.units)if(b.side===a.side && distance2(a,b)<=36)b.aura=Math.max(b.aura,unitData(a.type).armorAura)
     }
     this.projectiles=this.projectiles.filter(p=>this.fly(p))
     const n=this.units.length

@@ -261,6 +261,8 @@ dialog.wood button{min-width:44px;min-height:44px;--v:7px;padding:0 3px}
 #medals .i{width:3.7em;height:3.7em}
 #medals .dim{filter:saturate(.25) brightness(.85)}
 #notice .i{width:2.1em;height:2.1em}
+.hero-skills>div{margin:.35em 0;line-height:1.3}
+.hero-skills small{font-size:.85em}
 #hint{color:var(--gold);min-height:2.8em}
 #result #badge{width:3.5em;height:3.5em;margin:0 auto}
 #summary{margin-bottom:.6em}
@@ -268,6 +270,7 @@ dialog.wood button{min-width:44px;min-height:44px;--v:7px;padding:0 3px}
 #summary th{color:var(--gold)}
 #hud>#notice{pointer-events:none;--fr:16px;top:calc(var(--top) + 12px);left:50%;transform:translateX(-50%);padding:0 .55em;white-space:nowrap}
 .tall #hud>#notice{top:calc(var(--top) + 56px);left:59%;font-size:13px}
+#hud>#notice.hero-notice{left:50%;width:max-content;max-width:calc(100% - 16px);white-space:normal;text-align:center}
 #hud>#quit{z-index:6;top:43%;left:50%;transform:translateX(-50%)}
 @media(max-height:500px) and (orientation:landscape){
  #hud>#notice{font-size:12px}

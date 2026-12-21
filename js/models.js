@@ -1,3 +1,4 @@
+import {HEROES} from './models_hero.js'
 import {ELVES} from './models_elf.js'
 import * as T from '../vendor/three.module.min.js'
 import {RANGED,reacher} from './models_ranged.js'
@@ -6,10 +7,10 @@ import {KNIGHTS} from './models_knights.js'
 import {BEASTS} from './models_beasts.js'
 import {deathOf} from './models_death.js'
 
-const SPECIAL={...RANGED,...HEAVY,...KNIGHTS,...BEASTS,...ELVES}
+const SPECIAL={...RANGED,...HEAVY,...KNIGHTS,...BEASTS,...ELVES,...HEROES}
 
 // 升級兵種比基本兵種大一號。
-export const SIZE={dancer:1,windmaster:1.1,ranger:1,starbow:1.1,priestess:1.05,treant:1.32,unicorn:1.08,moonhorn:1.15,footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,gunner:1.1,necro:1,highnecro:1.14,skeleton:.84,mortar:1,plague:1.24,crusader:1.1,vampire:1.04,paladin:1.2,vamplord:1.14,griffin:1.12,banshee:1.08,golem:1.32}
+export const SIZE={fiya:1.35,erin:1.35,mor:1.35,dancer:1,windmaster:1.1,ranger:1,starbow:1.1,priestess:1.05,treant:1.32,unicorn:1.08,moonhorn:1.15,footman:1,guardian:1.1,zombie:1,choker:1.1,marksman:1,gunner:1.1,necro:1,highnecro:1.14,skeleton:.84,mortar:1,plague:1.24,crusader:1.1,vampire:1.04,paladin:1.2,vamplord:1.14,griffin:1.12,banshee:1.08,golem:1.32}
 // 每個關節合併成一份頂點色網格，座標正面朝向 +Z。
 export function buildCharacter(kind,variant='A',team='blue'){
  const guard=kind==='guardian',choke=kind==='choker',z=kind==='zombie'||choke, b=variant==='B', c=variant==='C', a=!b&&!c
@@ -51,7 +52,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
   }
   form(j,c?light:gold,0,y,d+.008,s*.46,s*.92,.024,8,[[-.5,0],[0,1],[.5,0]])
  }
- if(ELVES[kind])rig.previewSize=SIZE[kind]
+ if(ELVES[kind]||HEROES[kind])rig.previewSize=SIZE[kind]
  const pose=SPECIAL[kind]?.({kind,T,group,joint,form,bar,hips,torso,head,arms,hands,legs,rig,cloth,light,mist,straight,tip})
  if(!pose)melee()
  function melee(){
@@ -278,7 +279,7 @@ export function buildCharacter(kind,variant='A',team='blue'){
  function update(clip,t){
   if(moved){for(const [j,p,q,s] of joints){j.position.copy(p);j.quaternion.copy(q);j.scale.copy(s);j.matrixAutoUpdate=true}moved=false}
   if(clip!=='death'||!death)return act(clip,t)
-  const e=ELVES[kind]&&t===2.46?t:t%2.46
+  const e=rig.hero?Math.min(2.5,t):ELVES[kind]&&t===2.46?t:t%2.46
   moved=true
   act(...death.base(e));mat.emissive.setScalar(0)
   death.run(e)

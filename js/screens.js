@@ -1,6 +1,6 @@
 import {CAMPAIGN,ENDLESS,EVENTS,ART,ACHIEVEMENTS,totalStars} from './modes.js'
 import {finish,saveRecords} from './records.js'
-import {RACES} from './data.js'
+import {RACES,HEROES} from './data.js'
 import {raceCards} from './menu.js'
 
 const $=id=>document.getElementById(id)
@@ -61,7 +61,9 @@ export class Screens{
       const map=arg.map??this.choices[4]
       const mode=(arg.events??(events==='開'))?{eventsInterval:EVENTS.interval}:{}
       if(map!=='plain')mode.map=map
-      this.ui.begin(blue,Object.hasOwn(RACES,arg.enemy)?arg.enemy:red,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
+      const enemy=Object.hasOwn(RACES,arg.enemy)?arg.enemy:red
+      if(!arg.teach&&(arg.heroes??(this.choices[5]==='開'))&&blue!=='elf'&&enemy!=='elf')mode.heroes=true
+      this.ui.begin(blue,enemy,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
     }
   }
   campaign(){
@@ -110,12 +112,18 @@ export class Screens{
   }
   reset(){
     this.message=null
+    this.notices=[]
     $('notice').hidden=true
     if(this.ui.sim.round===1)this.pending=structuredClone(this.ui.records)
   }
   hear(events){
     const s=this.ui.sim
     for(const {type,entity:e} of events){
+      if(type==='heroEnter'||type==='heroDeath'){
+        const d=HEROES[e.type],name=d.short||d.name
+        this.notices.push({hero:true,text:(e.side?'敵方':'我方')+'英雄 '+name+(type==='heroDeath'?' 倒下，'+d.revive+' 秒後復活':' 登場')})
+        continue
+      }
       if(type==='eventStart'&&e.id==='caravan')this.message={text:'商隊抵達，雙方各得 '+e.gold+' 金',event:e}
       else if(type==='chestTaken')this.message={text:(e.side?'敵方':'我方')+'搶到寶箱',event:EVENTS.list[2]}
       else if(type==='mineTaken')this.message={text:e.side?'敵方佔領金礦':'我方佔領金礦'}
@@ -128,12 +136,14 @@ export class Screens{
     const s=this.ui.sim,m=s.mode,f=s.special
     const label=m?.waves?(f.wave?'第 '+f.wave+' 波':'準備迎敵'):m?.survive?'撐住':m?.level?'第 '+m.level+' 關':'第 '+s.round+' 局'
     if($('round').textContent!==label)$('round').textContent=label
+    if(this.notices?.length&&(!this.message||this.message.until<=s.time))this.message={...this.notices.shift(),until:s.time+3}
     const banner=$('notice'),msg=this.message
     const e=f?.omen||f?.active
     let html=''
     if(msg&&msg.until>s.time)html=(msg.event?icon('events',EVENTS.list.indexOf(msg.event)):'')+msg.text
     else if(e)html=icon('events',EVENTS.list.indexOf(e))+e.name+(f.omen?'將至 ':' ')+Math.ceil((f.omen?f.next:f.end)-s.time)+' 秒'
     if(this.html!==html){banner.innerHTML=html;this.html=html}
+    banner.classList.toggle('hero-notice',!!msg?.hero&&msg.until>s.time)
     banner.hidden=!html
   }
   result(){
