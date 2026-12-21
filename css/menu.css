@@ -1,7 +1,8 @@
 /* 首頁與對戰準備頁。兩頁都只有一個金色主按鈕。 */
 #title{position:fixed;inset:0;isolation:isolate;overflow:hidden;font-size:15px;
  --pad-top:max(8px,var(--safe-top));--pad-side:max(12px,var(--safe-left),var(--safe-right));--pad-bottom:max(8px,var(--safe-bottom))}
-#valley{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#valley{position:absolute;inset:0;z-index:-1;background:#7fae55 url(../ui/bg-wide.webp) center/cover}
+@media(orientation:portrait){#valley{background-image:url(../ui/bg-tall.webp)}}
 #title:not([data-page=home]) #valley{filter:brightness(.62) saturate(.9)}
 #title:not([data-page=home])>.sound{display:none}
 #title>.sound{position:absolute;top:var(--pad-top);right:var(--pad-side);width:50px;height:50px;z-index:3}

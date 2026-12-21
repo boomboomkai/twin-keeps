@@ -43,7 +43,7 @@ export class Menu{
     else [flags.get('blue')||flags.get('race'),flags.get('red')||flags.get('enemy')].forEach((r,i)=>{if(races.includes(r))this.choices[i]=r})
     this.build()
     // 先抓好第二頁的底圖，翻頁時按鈕才不會慢一拍。
-    this.art=['btn-gold','btn-oak','frame','wood','card-kingdom','card-undead','card-elf'].map(name=>Object.assign(new Image(),{src:'ui/'+name+'.webp'}))
+    this.art=['btn-gold','btn-oak','btn-red','btn-blue','btn-green','frame','wood','card-kingdom','card-undead','card-elf','campaign','badges','events'].map(name=>Object.assign(new Image(),{src:'ui/'+name+'.webp'}))
   }
   load(){
     try{

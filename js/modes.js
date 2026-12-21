@@ -1,8 +1,8 @@
 import {BUILDINGS as B} from './data.js'
 
 export const ART={
-  battle_elf:false, // 加入精靈戰鬥曲並設定循環秒數後開啟
-  badges:false,events:false,campaign:false,endless:false,boss:false}
+  battle_elf:true,badges:true,events:true,campaign:true,endless:true,
+  boss:true}
 export const EVENTS={
   interval:75, notice:5, radius:2.6, approach:6, seedMask:0x91a12bc3,
   list:[

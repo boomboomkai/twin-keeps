@@ -28,6 +28,8 @@ document.documentElement.classList.toggle('tall',matchMedia('(orientation:portra
 <meta property="og:url" content="https://boomboomkai.github.io/twin-keeps/">
 <meta property="og:image" content="https://boomboomkai.github.io/twin-keeps/icons/icon-512.png">
 <link rel="preload" as="image" href="ui/crest.webp">
+<link rel="preload" as="image" href="ui/bg-tall.webp" media="(orientation:portrait)">
+<link rel="preload" as="image" href="ui/bg-wide.webp" media="(orientation:landscape)">
 <link rel="stylesheet" href="css/ui.css">
 <link rel="stylesheet" href="css/menu.css">
 </head>
@@ -36,45 +38,7 @@ document.documentElement.classList.toggle('tall',matchMedia('(orientation:portra
 <canvas id="splash" role="button" tabindex="0" aria-label="PRESS TO START"></canvas>
 <main id="title">
 <button class="sound"></button>
-<svg id="valley" aria-hidden="true" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-<defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#4ca8cf"/><stop offset=".47" stop-color="#ffe6a6"/><stop offset="1" stop-color="#fff5bb"/></linearGradient>
-<linearGradient id="hill" x2="0" y2="1"><stop stop-color="#b7cf54"/><stop offset="1" stop-color="#628448"/></linearGradient>
-<linearGradient id="sun"><stop stop-color="#ffe2a4"/><stop offset="1" stop-color="#e7a766"/></linearGradient>
-<g id="pine"><path fill="#235952" d="M-7 0v-47h14V0M0-140l-31 70h10l-25 47h92L20-70h11Z"/><path fill="#42805b" d="M0-140v96l-46 21 25-47h-10Z"/></g>
-<g id="spire">
-<path fill="#673c37" d="M-4 0v-124h7V0Z"/><path fill="currentColor" d="M2-123q32-17 83 0l-17 15 16 13q-34-10-82 6Z"/>
-<path fill="url(#sun)" d="M-50 190V-4H50v194"/><path fill="#995c50" d="M12-4h38v194H12Z"/>
-<path fill="#733c3a" d="M-56-6H56L47 15H-47Z"/><path fill="currentColor" d="M-67-4-32-54 0-110 37-46 66-4Z"/><path fill="#fff" opacity=".25" d="M-67-4-32-54 0-110-16-4Z"/><path opacity=".24" d="M0-110 37-46 66-4H19Z"/>
-<path fill="#593b41" d="M-25 69V38q8-19 16 0v31ZM24 69V38q6-19 12 0v31Z"/>
-<path fill="#c78554" d="M-50 94H50v9H-50Z"/>
-</g>
-<g id="keep">
-<use href="#spire" transform="translate(124 315) scale(1.22)"/><use href="#spire" transform="translate(240 375) scale(.91)"/>
-<path fill="#854947" d="M0 405H292v180H0Z"/>
-<path fill="url(#sun)" d="M0 392h99v19h27v-19h30v19h28v-19h30v19h28v-19h33v177H0Z"/>
-<path fill="#563541" d="M122 550v-49q35-64 70 0v49Z"/>
-<use href="#spire" transform="translate(34 390) scale(.95)"/><use href="#spire" transform="translate(299 432) scale(.74)"/>
-<path fill="#729348" d="M0 510q230 4 363 60l218 187H0Z"/><path fill="#4f764a" d="M0 510 210 580l120 140L0 690Z"/>
-<use href="#pine" transform="translate(36 626)"/><use href="#pine" transform="translate(342 641) scale(.77)"/><use href="#pine" transform="translate(381 650) scale(.56)"/>
-</g>
-<g id="cloud" fill="#fff8d8"><path d="M0 0q0-21 33-23 9-52 70-36 35-84 105-18 47-11 58 43 63 0 76 34Z"/></g>
-<g id="wood"><use href="#pine" transform="translate(0 870) scale(2.4)"/><use href="#pine" transform="translate(93 872) scale(1.65)"/><use href="#pine" transform="translate(175 855)"/><use href="#pine" transform="translate(235 857) scale(.66)"/></g>
-</defs>
-<path fill="url(#sky)" d="M0 0H1600V900H0Z"/>
-<circle cx="800" cy="288" r="232" fill="#fff8ba" opacity=".42"/>
-<use href="#cloud" transform="translate(-74 146)"/><use href="#cloud" transform="translate(242 217) scale(.65)"/><use href="#cloud" transform="translate(1230 160) scale(.85)"/><use href="#cloud" transform="translate(1050 245) scale(.55)"/>
-<path fill="#8db1a4" d="M0 495 143 343 251 430 410 262 730 547 1130 290 1340 480 1536 350 1600 369V900H0Z"/>
-<path fill="#f7eac2" d="M330 347 410 262 500 343 440 322 411 349 393 319ZM1015 365 1130 290 1205 359 1140 339 1111 352 1093 336Z"/>
-<path fill="#63988a" d="M0 420 111 325 530 545 800 470 1053 507 1400 370 1600 460V900H0Z"/>
-<path fill="#a3bc67" d="M0 501Q800 631 1600 502V900H0Z"/>
-<use href="#keep" color="#2461ae"/><use href="#keep" transform="translate(1600 0) scale(-1 1)" color="#bd3945"/>
-<path fill="url(#hill)" d="M0 590Q800 794 1600 590V900H0Z"/>
-<path fill="#eac579" d="M0 757Q323 620 670 762L680 790Q380 710 0 884ZM1600 760Q1250 615 930 753L950 798Q1260 716 1600 865Z"/>
-<path fill="#7ad5dd" d="M798 595Q580 705 810 755T666 900H991Q1150 794 868 716T826 595Z"/>
-<use href="#wood"/><use href="#wood" transform="translate(1600 0) scale(-1 1)"/>
-<path fill="#315b42" d="M0 787Q280 821 512 900H0ZM1600 790Q1240 832 1088 900H1600Z"/>
-</svg>
+<div id="valley" aria-hidden="true"></div>
 <div id="lobby">
 <div class="crest"><h1>雙城戰線</h1></div>
 <nav id="modes" aria-label="遊戲模式"><button class="mode" id="toBattle"></button><button class="mode" id="toCampaign"></button><button class="mode" id="toEndless"></button></nav>
