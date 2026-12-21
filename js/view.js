@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js'
 import { UNITS, BUILDINGS } from './data.js'
 import { DT } from './sim.js'
-import { Troops, DEATH_TIME } from './troops.js'
+import { Troops, deathTime } from './troops.js'
 import { Houses, FALL_TIME } from './houses.js'
 import { Quality } from './quality.js'
 import { Feel } from './feel.js'
@@ -450,7 +450,12 @@ export class View {
     if(!e)return
     if(type==='destroyed')this.ruins.push({e,end:this.time+FALL_TIME})
     if(type==='death'){
-      this.dead.push({e,end:this.time+DEATH_TIME})
+      const duration=deathTime(e.type)
+      this.dead.push({e,duration,end:this.time+duration})
+    }
+    if(type==='heal'&&UNITS[e.type]?.heal){
+      if(!this.fx.has(e))this.fx.set(e,{})
+      this.fx.get(e).healAt=this.sim.time
     }
     if(type!=='hit'&&type!=='attack'&&type!=='built')return
     if(!this.fx.has(e))this.fx.set(e,{})
@@ -538,9 +543,9 @@ export class View {
     for(const e of s.buildings)if(Math.abs(e.x-this.x)<extent)this.house(e,alpha)
     for(const e of s.units)if(Math.abs(e.x-this.x)<extent)this.person(e,alpha)
     for(let i=this.dead.length-1;i>=0;i--){
-      const {e,end}=this.dead[i]
+      const {e,end,duration}=this.dead[i]
       if(end<this.time)this.dead.splice(i,1)
-      else this.person(e,1,Math.max(0,DEATH_TIME-(end-this.time)))
+      else this.person(e,1,Math.max(0,duration-(end-this.time)))
     }
     for(let i=this.ruins.length-1;i>=0;i--){
       const {e,end}=this.ruins[i]
@@ -553,6 +558,17 @@ export class View {
       const r=mortar ? .36:a.type==='shell' ? .51:a.type==='orb' ? .41:.26
       // 臼炮的炮口在頭頂、塔在高處，彈藥從那裡出發再慢慢回到原本的彈道。
       const y=a.y+lift*Math.min(1,Math.hypot(a.tx-a.x,a.tz-a.z)/a.start)
+      if(a.type==='thorn'||a.type==='arrow'&&UNITS[a.a.type]){
+        const yaw=Math.atan2(a.tx-a.x,a.tz-a.z),thorn=a.type==='thorn'
+        p('bar',thorn?0x387d43:0x87542d,a.x,y,a.z,.075,.075,.85,0,yaw)
+        p('gem',thorn?0xb4ff67:0xffeda4,a.x+.4*Math.sin(yaw),y,a.z+.4*Math.cos(yaw),.18,.18,.36,0,yaw)
+        continue
+      }
+      if(a.type==='moon'){
+        p('gem',0x73efff,a.x,y,a.z,.4,.4,.4,this.time*6)
+        this.glow.put(false,0x7deeff,a.x,y,a.z,.67,.65)
+        continue
+      }
       p('gem',a.type==='shell'?0x442e2a:a.a.type==='banshee'?0x6ff5dc:a.type==='orb'?0xb534ff:0xffd530,a.x,y,a.z,r,r,r)
       p('bar',0xfff1a2,a.x,y+.12,a.z,r*.47,.14,r*.47)
     }

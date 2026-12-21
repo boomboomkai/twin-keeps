@@ -6,12 +6,19 @@ const soldiers={
  kind:{trio:'三隻一起',kingdom:'王國全員',undead:'亡者全員',footman:'劍盾兵',guardian:'鐵壁衛士',marksman:'火槍手',gunner:'連環銃兵',mortar:'臼炮兵',crusader:'聖錘騎士',paladin:'曙光聖騎',griffin:'天翼騎士',zombie:'墓園殭屍',choker:'毒霧屍',plague:'腐沼巨屍',necro:'喚骨師',highnecro:'冥喚大師',skeleton:'骷髏兵',vampire:'血衣獵手',vamplord:'血衣伯爵',banshee:'哀鳴幽靈',golem:'縫合巨像'},
  clip:{idle:'待機',walk:'行走',attack:'攻擊',hit:'受擊',death:'倒下',auto:'自動輪播'}
 }
+const elves={dancer:'葉刃舞者',windmaster:'風刃宗師',ranger:'長弓遊俠',starbow:'星弓神射',priestess:'月泉祭司',treant:'古樹守衛',unicorn:'獨角獸騎士',moonhorn:'月角騎士'}
+Object.assign(soldiers.kind,{elves:'翠影精靈'},elves)
 const houses={
  kind:{human:'王國新 8 棟',ghost:'亡者新 9 棟',both:'兩座主城',castle_k:'曙光主城',b_foot:'劍盾營',b_guard:'鐵壁堡',k_tower:'弩箭塔',b_marks:'火槍靶場',b_gun:'連環銃坊',b_mortar:'臼炮工坊',b_crus:'聖錘會館',b_pala:'曙光聖殿',b_griff:'天翼棲所',k_cannon:'攻城巨炮',chest:'王國金庫',castle_u:'永夜主城',d_zombie:'荒墳',d_choke:'毒霧墓地',d_tower:'魂火塔',d_plague:'腐沼祭壇',d_necro:'喚骨祠',d_hnecro:'冥喚塔',d_vamp:'血月酒窖',d_vlord:'血月莊園',d_bansh:'哀鳴迴廊',d_golem:'縫合工坊',d_skulls:'骸骨祭台',chest_u:'亡者金庫'},
  clip:{idle:'待機',work:'出兵',build:'建造',hit:'受擊',fall:'倒塌',auto:'自動輪播'}
 }
+const elfHouses={e_dance:'葉刃庭',e_wind:'風刃庭',e_bow:'長弓屋',e_star:'星弓閣',e_moon:'月泉祠',e_tree:'古樹苗圃',e_unicorn:'獨角牧場',e_horn:'月角聖壇',e_thorn:'荊棘樹塔',e_life:'生命之泉',e_vault:'樹心寶庫',castle_e:'翠影主城'}
+Object.assign(houses.kind,{elf_buildings:'精靈 12 棟'},elfHouses)
 const options={set:{unit:'兵種',house:'建築'},kind:null,clip:null,team:{blue:'藍隊',red:'紅隊'}}
 const cast={both:['castle_k','castle_u'],human:['b_marks','b_mortar','b_crus','b_gun','k_cannon','b_pala','b_griff','chest'],ghost:['d_necro','d_plague','d_vamp','d_hnecro','d_skulls','d_vlord','d_golem','d_bansh','chest_u'],trio:['griffin','banshee','golem'],kingdom:['footman','marksman','mortar','guardian','gunner','crusader','paladin','griffin'],undead:['zombie','necro','choker','plague','skeleton','highnecro','vampire','vamplord','banshee','golem']}
+cast.elves=Object.keys(elves)
+// 矮建築在前，高建築及主城在後。
+cast.elf_buildings=['e_vault','e_moon','e_unicorn','e_life','e_dance','e_bow','e_tree','e_horn','e_wind','e_star','e_thorn','castle_e']
 const state={set:q.get('set')==='unit'?'unit':'house',kind:'both',clip:'auto',team:'blue'}
 let game=q.get('view')==='game',freeze=q.get('freeze')==='1',time=Number(q.get('t'))||0
 let angle=0,zoom=1,spin=!freeze,actors=[],last=0
@@ -59,9 +66,12 @@ function resize(){
   camera.position.set(0,36*.74*far,36*.673*far+z);camera.lookAt(0,0,z)
  }else if(state.set==='house'){
   const dist=Math.max(7.8,6.9*h/w)/zoom
-  camera.position.set(0,1.25+dist*.36,dist*.93);camera.lookAt(0,1.25,0)
+  if(state.kind==='elf_buildings'){
+   camera.position.set(0,.4+dist*.95,dist*.3);camera.lookAt(0,.4,0)
+  }else{camera.position.set(0,1.25+dist*.36,dist*.93);camera.lookAt(0,1.25,0)}
  }else{
-  const dist=Math.max(4.6,(cast[state.kind]?cast[state.kind].length>3?10.8:9.4:/griffin|golem/.test(state.kind)?6.2:4.4)*h/w)/zoom
+  const elf=state.kind in elves
+  const dist=Math.max(elf?5.85:4.6,(cast[state.kind]?cast[state.kind].length>3?10.8:9.4:elf||/griffin|golem/.test(state.kind)?6.2:4.4)*h/w)/zoom
   camera.position.set(0,1+dist*.255,dist*.967);camera.lookAt(0,1,0)
  }
  camera.updateProjectionMatrix()
@@ -89,6 +99,11 @@ function rebuild(){
    g.position.x=spot*(crowd?(list.length>7?5.8:list.length>5?5.2:4.5)/(list.length-1):2.05)+(list.length===3&&kind==='golem'?.25:0)
    g.position.z=crowd?(n%2?-.6:.5):0
    g.scale.setScalar(SIZE[kind])
+   if(!game&&state.kind==='elves'){
+    g.scale.multiplyScalar(.55)
+    g.position.set((n%4-1.5)*1.14,0,n<4?.85:-.87)
+    g.rotation.y=(1.5-n%4)*.12
+   }
    if(game){g.scale.multiplyScalar(/zombie|choker|plague|vamp|golem/.test(kind)?.88:.78);g.position.z=(i%3-1)*1.55}
   }
  }
@@ -97,10 +112,15 @@ function rebuild(){
  // 建築：轉台上主城縮小陳列；遊戲視角用真實大小，並放幾隻兵比大小。
 function houseScene(list){
  const big=k=>k.startsWith('castle'),pair=list.length===2,small=list.filter(k=>!big(k))
+ const elfGroup=state.kind==='elf_buildings'
  for(const kind of list){
   const actor=buildBuilding(kind,state.team),g=actor.group,n=small.indexOf(kind),c=big(kind)
   actors.push({...actor,house:true});units.add(g)
-  if(game){
+  if(elfGroup){
+   const i=list.indexOf(kind),row=i<4?0:i<8?1:i<11?2:3,col=i<8?i%4:i-8
+   if(game){g.position.set(c?0:row<2?(col-1.5)*3.8:(col-1)*4.2,0,6-row*5.3)}
+   else{g.scale.setScalar(c?.12:.26);g.position.set((i%4-1.5)*1.02,0,1.25-(i/4|0)*1.25)}
+  }else if(game){
    if(pair)g.position.set(0,0,kind==='castle_k'?-6.6:6.6)
    else if(list.length===1)g.position.set(0,0,c?-6.6:-4.6)
    else g.position.set((n%3-1)*3.2,0,[4.6,-4.6,-8][n/3|0])
@@ -109,7 +129,7 @@ function houseScene(list){
   // 後排放高的、前排放矮的，排成三列。
   else{g.scale.setScalar(.42);g.position.set((n%3-1)*1.36+(list.length===8&&n>5?.68:0),0,1.42-(n/3|0)*1.42)}
  }
- if(game)for(const kind of list.some(k=>k.startsWith('d_')||k.endsWith('_u'))?['zombie','necro','golem']:['footman','marksman','griffin']){
+ if(game&&!elfGroup)for(const kind of list.some(k=>k.startsWith('d_')||k.endsWith('_u'))?['zombie','necro','golem']:list.some(k=>k in elfHouses)?['dancer','ranger','unicorn']:['footman','marksman','griffin']){
   const actor=buildCharacter(kind,'A',state.team),i=actors.filter(a=>!a.house).length
   actor.group.scale.setScalar(SIZE[kind]*.82);actor.group.rotation.y=Math.PI/2;units.add(actor.group);actors.push({...actor,walker:true,i})
  }
@@ -119,8 +139,9 @@ function draw(){
  const clips=['idle','walk','attack','hit','death'],lengths=[2.4,3.72,3.3,2.2,2.46]
  let anim=state.clip,t=time
  if(anim==='auto'){
-  let i=0;t%=14.08
-  while(i<4&&t>=lengths[i])t-=lengths[i++]
+  if(state.kind==='priestess'){clips.splice(3,0,'heal');lengths.splice(3,0,1.65)}
+  let i=0;t%=lengths.reduce((a,b)=>a+b)
+  while(i<clips.length-1&&t>=lengths[i])t-=lengths[i++]
   anim=clips[i]
  }
  world.rotation.y=game?0:angle
@@ -147,21 +168,25 @@ function drawHouses(){
  renderer.render(scene,camera)
 }
 function menu(key){
- const choices=options[key],row=$('#'+key)
+ const choices=key==='clip'&&state.kind==='priestess'?{...options.clip,heal:'治療'}:options[key],row=$('#'+key)
+ if(key==='kind')row.style.gridTemplateColumns=state.set==='unit'?'repeat(4,1fr)':''
+ if(key==='clip')row.style.gridTemplateColumns=state.kind==='priestess'?'repeat(5,1fr) 1.6fr 1fr':''
  row.textContent=''
  let chips=row
  if(key==='kind'){chips=document.createElement('p');}
  for(const [id,label] of Object.entries(choices)){
   const button=document.createElement('button')
+  if(id==='dancer')button.dataset.elf='1'
   button.innerHTML=label
   button.setAttribute('aria-pressed',state[key]===id)
   ;(key==='kind'&&!cast[id]?chips:row).append(button)
   button.onclick=()=>{
    state[key]=id
+   if(key==='kind'&&cast[id])chips.scrollLeft=id==='elves'?chips.querySelector('[data-elf]').offsetLeft-chips.firstChild.offsetLeft:0
    for(const item of row.querySelectorAll('button'))item.setAttribute('aria-pressed',item===button)
    if(key==='set'){pick();menu('kind');menu('clip');game=false;time=0;zoom=1;angle=0}
    if(key==='clip'){if(state.set==='unit')game=false;time=0}
-   if(key==='kind'){zoom=1;angle=0}
+   if(key==='kind'){zoom=1;angle=0;if(state.clip==='heal'&&id!=='priestess')state.clip='idle';menu('clip')}
    rebuild()
   }
  }
@@ -173,6 +198,7 @@ function pick(){
 }
 pick()
 for(const key of ['kind','clip','team'])if(Object.hasOwn(options[key],q.get(key)))state[key]=q.get(key)
+if(state.kind==='priestess'&&q.get('clip')==='heal')state.clip='heal'
 for(const key of Object.keys(options))menu(key)
 $('#view').onclick=()=>{game=!game;rebuild()}
 const points=new Map()

@@ -1,16 +1,16 @@
 import {Screens} from './screens.js'
-import {MAPS} from './maps.js'
+import {Menu} from './menu.js'
 import {allowed} from './modes.js'
 import {loadRecords} from './records.js'
 import {Tutorial} from './tutorial.js'
-import {RACES, BUILDINGS as B, UNITS as U, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
+import {buildingModel,RACES, BUILDINGS as B, UNITS as U, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
 
 const $ = id => document.getElementById(id)
 const write = (node, value) => { if (node.textContent !== String(value)) node.textContent = value }
 const money = n => Number(n.toFixed(2))
 const pct = n => Math.round(n * 100) + '%'
 const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
-const art = (type,side) => `ui/b/${type==='chest'&&side.race==='undead'?'chest_u':type}_${side.team?'red':'blue'}.webp`
+const art = (type,side) => `ui/b/${buildingModel(type,side.race)}_${side.team?'red':'blue'}.webp`
 const face = (type,side) => `<img src="${art(type,side)}" alt="" draggable="false">`
 function counter(atk) {
   const group = sign => Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => armor[key]+'×'+v).join('、') || '無'
@@ -18,6 +18,8 @@ function counter(atk) {
 }
 function stats(u) {
   const skills = [
+    u.heal && `每${u.heal[1]}秒治療${u.heal[2]}格內失血最多的友軍${u.heal[0]}點，只有自己受傷時才自療`,
+    u.charge && `連跑${u.charge[1]}格後，首擊傷害×${u.charge[0]}`,
     u.air && '飛行', u.dodge && '閃避'+pct(u.dodge),
     u.crit && `暴擊${pct(u.crit[0])}（×${u.crit[1]}）`,
     u.bash && `重擊${pct(u.bash[0])}（傷害＋${u.bash[1]}${u.bash[2]?'、暈眩'+u.bash[2]+'秒':''}）`,
@@ -30,13 +32,14 @@ function stats(u) {
     `${attack[u.atk]} ${u.dmg.join('～')} · 間隔 ${u.cd}秒 · 射程 ${u.range}<br>${u.noAir || (!u.air && u.range<=1)?'限地面':'可對空'}${skills?' · '+skills:''}` + counter(u.atk)
 }
 function describe(b) {
+  if (b.skill==='spring') return `每 ${b.cd} 秒為我方半場的所有友軍各恢復 ${b.pulse} 點生命。多座共用冷卻，無法治療建築。`
   if (b.unit) return stats(U[b.unit])
   if (b.atk) return stats(b)
   if (b.skill === 'cannon') return `每 ${b.cd} 秒轟擊隨機敵方建築，無建築時轟擊主城。傷害 ${b.dmg.join('～')}，濺射半徑 ${b.splash}。`
   if (b.skill === 'raise') return `每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。<br>${stats(U.skeleton)}`
   return `第一座提高收入 ${pct(R.chestBonus)}，後續每座的加成為上一座的 ${pct(R.chestDecay)}。上限 ${R.chestMax} 座，造價不計入收入。`
 }
-const nameOf = (key,race) => race==='undead'&&B[key].undead || B[key].name
+const nameOf = (key,race) => B[key][race] || B[key].name
 function details(key,race) {
   const b=B[key]
   return `<h3>${face(key,{race})}${nameOf(key,race)}　${b.cost} 金</h3>生命 ${b.hp} · 建築甲 ${BUILDING_DEF} · 施工 ${b.kind==='tower'?8:2} 秒<hr>${describe(b)}`
@@ -58,48 +61,9 @@ export class UI {
     $('teach').hidden=this.tutorial.flags.get('auto')==='1'
 
     $('undo').onclick=()=>this.clear()
-    const choices = ['kingdom','undead','普通','關','plain']
-    const races = Object.keys(RACES)
-    ;[races,races,['簡單','普通','困難']].forEach((keys,i) => {
-      const row = document.createElement('div')
-      row.className='row'
-      row.innerHTML='<label>'+['我方','敵方','難度'][i]+'</label>'
-      for (const key of keys) {
-        const button=document.createElement('button')
-        button.textContent=RACES[key]?.name || key
-        button.setAttribute('aria-pressed',choices[i]===key)
-        button.onclick=()=>{
-          if(choices[i]!==key)this.pending=null
-          choices[i]=key
-          for (const child of row.querySelectorAll('button')) child.setAttribute('aria-pressed',child===button)
-        }
-        row.append(button)
-      }
-      $('options').append(row)
-    })
-    const settings=document.createElement('div')
-    settings.className='row settings'
-    for(const i of [4,3]){
-      const b=document.createElement('button')
-      const items=i===4?MAPS:[{id:'關',name:'關'},{id:'開',name:'開'}]
-      let index=0
-      const show=()=>{
-        const item=items[index]
-        choices[i]=item.id
-        b.textContent=(i===4?'地圖：':'事件：')+item.name
-        if(item.description)b.title=item.description
-      }
-      b.onclick=()=>{
-        this.pending=null
-        index=(index+1)%items.length
-        show()
-      }
-      show()
-      settings.append(b)
-    }
-    $('options').append(settings)
+    this.menuPage=new Menu(this.tutorial.flags,()=>{this.pending=null})
     this.records=loadRecords()
-    this.screens=new Screens(this,choices)
+    this.screens=new Screens(this,this.menuPage)
     $('teach').onclick=()=>this.screens.play('battle',{teach:true})
     $('start').onclick=()=>this.screens.play(this.screens.kind)
     $('speed').onclick=()=>{this.speed=this.speed%3+1}
@@ -113,7 +77,7 @@ export class UI {
     $('skip').onclick=()=>{this.tutorial.end();this.guide(0)}
     $('cancel').onclick=()=>this.clear()
     window.addEventListener('contextmenu',e=>{e.preventDefault();this.clear()})
-    window.addEventListener('keydown',e=>{if(e.key==='Escape')this.clear()})
+    window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(this.menu)this.screens.home();else this.clear()}})
     $('mini').onclick=e=>{
       const box=$('mini').getBoundingClientRect()
       const M=sim.map
@@ -131,7 +95,7 @@ export class UI {
       this.guide(0)
       $('hud').hidden=true
       $('title').hidden=false
-      $('modes').querySelector('[aria-pressed=true]').focus()
+      $('toBattle').focus()
     }
     $('again').onclick=()=>{
       $('result').close()
@@ -175,13 +139,13 @@ export class UI {
     $('deck').replaceChildren()
     const race=this.sim.races[0]
     $('deck').className=race
-    for(const [side,id] of ['blue','red'].entries())$(id).previousElementSibling.className='i '+(this.sim.races[side]==='kingdom'?'sun':'skull')
+    for(const [side,id] of ['blue','red'].entries())$(id).previousElementSibling.className='i '+({kingdom:'sun',undead:'skull',elf:'leaf'}[this.sim.races[side]])
     this.lastUpdate=-1
     RACES[race].build.forEach((key,i)=>{
       const b=B[key], u=U[b.unit], card=document.createElement('button')
       card.hidden=!allowed(this.sim.mode,0,key)
       card.dataset.key=key
-      const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill?'遠程轟炸':'提高收入'
+      const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill==='spring'?'半場治療':b.skill?'遠程轟炸':'提高收入'
       card.innerHTML=`${face(key,{race})}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
       let long=false
       const hide=()=>{clearTimeout(this.hover); $('tip').hidden=true}
@@ -307,7 +271,7 @@ export class UI {
     const a=this.selected,s=this.sim,b=B[a.type],u=U[a.type], own=a.side===0 && b, up=own && b.upg?.[0]
     const info=$('info')
     info.hidden=false
-    info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${u?'':face(b?a.type:s.races[a.side]==='kingdom'?'castle_k':'castle_u',{race:s.races[a.side],team:a.side})}${a.side?'敵方':'我方'} · ${b?nameOf(a.type,s.races[a.side]):u?.name||'主城'}</h3>
+    info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${u?'':face(a.type,{race:s.races[a.side],team:a.side})}${a.side?'敵方':'我方'} · ${b?nameOf(a.type,s.races[a.side]):u?.name||'主城'}</h3>
       <div id="status"></div>${b?'建築甲 '+BUILDING_DEF+' · 投資 '+a.spent+' 金<hr>'+describe(b):u?stats(u):'建築甲 '+R.castleArmor}
       ${up?'<hr><b>升級後 · '+B[up].name+'</b><br>'+describe(B[up]):''}
       ${own?`<div class="row actions">${up?`<button id="upgrade" class="gold"><i class="i up"></i>升級 ${B[up].cost} 金</button>`:''}<button id="sell"><i class="i pouch"></i>出售 ＋${money(a.spent*R.sellRefund)}</button></div>`:''}`

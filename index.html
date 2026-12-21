@@ -28,16 +28,15 @@ document.documentElement.classList.toggle('tall',matchMedia('(orientation:portra
 <meta property="og:url" content="https://boomboomkai.github.io/twin-keeps/">
 <meta property="og:image" content="https://boomboomkai.github.io/twin-keeps/icons/icon-512.png">
 <link rel="preload" as="image" href="ui/crest.webp">
-<link rel="preload" as="image" href="ui/card-kingdom.webp">
-<link rel="preload" as="image" href="ui/card-undead.webp">
 <link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/menu.css">
 </head>
 <body>
 <canvas id="scene"></canvas>
 <canvas id="splash" role="button" tabindex="0" aria-label="PRESS TO START"></canvas>
 <main id="title">
 <button class="sound"></button>
-<svg id="valley" aria-hidden="true" viewBox="0 0 1600 900" preserveAspectRatio="none">
+<svg id="valley" aria-hidden="true" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
 <defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#4ca8cf"/><stop offset=".47" stop-color="#ffe6a6"/><stop offset="1" stop-color="#fff5bb"/></linearGradient>
 <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#b7cf54"/><stop offset="1" stop-color="#628448"/></linearGradient>
@@ -76,18 +75,18 @@ document.documentElement.classList.toggle('tall',matchMedia('(orientation:portra
 <use href="#wood"/><use href="#wood" transform="translate(1600 0) scale(-1 1)"/>
 <path fill="#315b42" d="M0 787Q280 821 512 900H0ZM1600 790Q1240 832 1088 900H1600Z"/>
 </svg>
-<div class="menuBody">
+<div id="lobby">
 <div class="crest"><h1>雙城戰線</h1></div>
-<section class="wood setup">
-<nav class="row" id="modes"><button aria-pressed="true">對戰</button><button aria-pressed="false">闖關</button><button aria-pressed="false">無盡</button></nav>
-<div id="best" hidden></div>
-<div id="options"></div>
-<button class="gold" id="start">開始對戰</button>
-<div class="rules"><div><i class="i tower"></i><p>選兵營，點綠色空地建造<span class="more">，部隊會自動出征</span></p></div><div><i class="i coin"></i><p><span class="more">累積收入，</span>升級兵營，用相剋兵種突破防線</p></div><div><i class="i swords"></i><p>攻破敵方主城<span class="more">，或時間到血量較高</span>，先勝兩局奪冠</p></div></div>
-</section>
-</div>
-<div class="row" id="extras"><button id="records">戰績</button><button id="teach">新手教學</button></div>
+<nav id="modes" aria-label="遊戲模式"><button class="mode" id="toBattle"></button><button class="mode" id="toCampaign"></button><button class="mode" id="toEndless"></button></nav>
+<div id="extras"><button id="teach">新手教學</button><button id="records">戰績</button></div>
 <p id="credit">音效：ElevenLabs（elevenlabs.io）</p>
+</div>
+<section class="wood" id="setup" hidden>
+<div class="bar"><button id="leave" aria-label="回首頁"><i class="i up"></i></button><h2 id="setupName">對戰準備</h2></div>
+<p id="best" hidden></p>
+<div id="options"></div>
+<button class="gold" id="start">出戰</button>
+</section>
 </main>
 <dialog class="wood" id="book"></dialog>
 <dialog class="wood" id="mission"></dialog>

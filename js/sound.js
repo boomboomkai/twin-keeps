@@ -1,9 +1,11 @@
 // 戰場音效：聽 sim 的事件，依鏡頭遠近決定大小聲與左右。檔案清單在 sound_list.js。
-import {BUILDINGS,UNITS} from './data.js'
+import {BUILDINGS,UNITS,elfUnits} from './data.js'
 import {SOUNDS} from './sound_list.js'
 
 const VOLUME=.75,VOICES=14
 const ATTACK={
+  dancer:'leafblade',windmaster:'leafblade',ranger:'longbow',starbow:'longbow',priestess:'moonwater',
+  treant:'treant',unicorn:'unicorn',moonhorn:'unicorn',e_thorn:'thorn',
   footman:'sword',guardian:'sword',crusader:'hammer',paladin:'hammer',marksman:'musket',gunner:'gatling',mortar:'mortar',griffin:'bolt',
   zombie:'zombie',choker:'zombie',plague:'zombie',necro:'orb',highnecro:'orb',skeleton:'bone',vampire:'vampire',vamplord:'vampire',banshee:'wail',golem:'golem',
   k_tower:'crossbow',d_tower:'soulfire',k_cannon:'cannon'
@@ -11,6 +13,8 @@ const ATTACK={
 const UNDEAD=new Set(['zombie','choker','plague','necro','highnecro','skeleton','vampire','vamplord','banshee','golem'])
 // 音量，以及同一種音效最短要隔幾秒才能再響（人多時不會糊成一團）。
 const MIX={
+  leafblade:[.47,.1],longbow:[.46,.1],moonwater:[.45,.15],heal:[.42,.45],
+  treant:[.75,.19],unicorn:[.55,.15],thorn:[.48,.13],death_elf:[.43,.15],
   star:[.6,.2],badge:[.7,.3],wave_horn:[.7,1],boss_roar:[.9,1],
   chest_open:[.7,.4],caravan:[.6,1],fog_wind:[.55,1],war_drum:[.7,1],
   sword:[.5,.09],zombie:[.5,.11],vampire:[.45,.11],bone:[.4,.1],hammer:[.65,.12],golem:[.8,.15],
@@ -87,8 +91,9 @@ export class Sound {
       else if(type==='chestTaken'||(type==='mineTaken'&&!e.side))this.play('chest_open')
       else if(type==='eventStart'&&e.id!=='chest')this.play(e.sound)
       else if(type==='attack')this.play(ATTACK[e.type],e)
+      else if(type==='spring'||type==='heal'&&UNITS[e.type])this.play('heal',e)
       else if(type==='blast')this.play('explosion',e)
-      else if(type==='death')this.play(UNDEAD.has(e.type)?'death_undead':'death_kingdom',e)
+      else if(type==='death')this.play(elfUnits.has(e.type)?'death_elf':UNDEAD.has(e.type)?'death_undead':'death_kingdom',e)
       else if(type==='destroyed')e.type==='castle'?this.play('castle_fall'):this.play('collapse',e)
       else if(type==='spawn'){if(UNITS[e.type].summoned)this.play('raise',e)}
       else if(type==='hit'){if(e.type==='castle'&&!e.side&&e.hp>0)this.play('alarm')}

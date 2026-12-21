@@ -247,9 +247,26 @@ export class Sim {
     this.corpses.splice(this.corpses.indexOf(c),1)
     this.spawn(a.side,'skeleton',c.x+dir(a.side)*.35,c.z,c.lane)
   }
-  strike(a,t,d){
+  heal(source,t,amount){
+    const gain=Math.min(amount,t.maxHp-t.hp)
+    if(gain<=0||!alive(t))return
+    t.hp+=gain
+    this.events.push({type:'heal',entity:source,target:t,gain})
+  }
+  tend(u,[amount,every,radius]){
+    let target,missing=0
+    for(const v of this.units){
+      if(v===u||v.side!==u.side||!alive(v)||distance2(u,v)>radius**2)continue
+      if(v.maxHp-v.hp>missing){target=v;missing=v.maxHp-v.hp}
+    }
+    if(!target&&u.hp===u.maxHp)return
+    this.heal(u,target||u,amount)
+    u.healAt=this.tick+Math.round(every/DT)
+  }
+  strike(a,t,d,charged=false){
     if(!alive(t) || !canHit(d,t) || (U[t.type]?.dodge && this.random()<U[t.type].dodge))return
     let roll=d.dmg[0]+Math.floor(this.random()*(d.dmg[1]-d.dmg[0]+1))
+    if(charged){roll*=d.charge[0];this.emit('charge',a,t)}
     if(d.crit && this.random()<d.crit[0])roll*=d.crit[1]
     if(d.bash && this.random()<d.bash[0]){
       roll+=d.bash[1]
@@ -257,6 +274,7 @@ export class Sim {
     }
     if(U[a.type]&&this.mode?.damageFactor)roll*=this.mode.damageFactor
     const dealt=Math.min(t.hp,damage(roll,d.atk||'siege',t.armor,t.def+t.aura))
+    if(d.proj==='moon'||d.proj==='thorn'||d.proj==='arrow'&&U[a.type])this.emit('impact',a,t)
     this.hurt(t,dealt)
     if(d.lifesteal && alive(a))a.hp=Math.min(a.maxHp,a.hp+dealt*d.lifesteal)
     if(U[t.type]){
@@ -267,6 +285,11 @@ export class Sim {
   attack(a,t,d){
     this.emit('attack',a,t)
     a.timer=d.cd
+    if(d.charge){
+      const charged=a.run>=d.charge[1]
+      a.run=0
+      return this.strike(a,t,d,charged)
+    }
     if(!d.proj && !d.skill)return this.strike(a,t,d)
     const type=d.proj||'shell'
     this.projectiles.push({a,t,d,type,side:a.side,x:a.x,z:a.z,y:a.air?3:1.3,
@@ -306,6 +329,13 @@ export class Sim {
       const [first,second]=routes(this.map,b.z)
       b.lane=b.lane===first&&second!=null?second:first
       b.timer=U[d.unit].spawn*(this.mode?.spawnFactor?.[b.side]??1)
+    }else if(d.skill==='spring'){
+      b.timer=d.cd
+      const c=this.castles[b.side]
+      if(this.tick<(c.springAt||0))return
+      c.springAt=this.tick+Math.round(d.cd/DT)
+      this.emit('spring',b)
+      for(const u of this.units)if(u.side===b.side&&u.x*dir(b.side)<=0)this.heal(b,u,d.pulse)
     }else if(d.skill==='raise'){
       this.raise(b,true);b.timer=d.cd
     }else if(d.skill==='cannon'){
@@ -358,6 +388,7 @@ export class Sim {
     const t=u.target
     u.timer=Math.max(0,u.timer-DT*pace)
     if(this.time>=u.stun){
+      if(d.heal && scan && this.tick>=(u.healAt||0))this.tend(u,d.heal)
       if(this.time>=u.raiseAt){this.raise(u,false);u.raiseAt=this.time+d.raise}
       if(t && distance2(u,t)<=(range+t.r)**2){
         if(u.timer<1e-8)this.attack(u,t,d)
@@ -368,6 +399,8 @@ export class Sim {
         const dx=seek?-u.x:t?t.x-u.x:u.joining?0:sign*1.5
         const dz=seek?this.map.features.chestZ-u.z:t?t.z-u.z:laneZ(this.map,u.x+dx,u.lane)-u.z
         const speed=d.speed*DT*pace*(this.time<u.slowUntil?1-u.slow:1)/Math.max(.1,Math.sqrt(dx*dx+dz*dz))
+        if(d.charge)u.run=(u.run||0)+Math.max(0,Math.min(speed*Math.hypot(dx,dz),
+          ((sx+speed*dx)*dx+(sz+speed*dz)*dz)/Math.max(.1,Math.hypot(dx,dz))))
         sx+=speed*dx;sz+=speed*dz
       }
     }

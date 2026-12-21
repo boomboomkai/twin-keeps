@@ -1,6 +1,6 @@
 import {ART} from './modes.js'
 export function battleTrack(sim,danger){
-  const race='battle_'+sim.races[0]
+  const race=sim.races[0]==='elf'&&!ART.battle_elf?'battle_kingdom':'battle_'+sim.races[0]
   if(sim.mode?.boss||sim.mode?.waves&&sim.units.some(u=>u.boss&&u.hp>0))return ART.boss?'boss':'battle_danger'
   if(sim.mode?.waves)return ART.endless?'endless':race
   return danger?'battle_danger':race

@@ -1,0 +1,127 @@
+import {MAPS} from './maps.js'
+import {RACES} from './data.js'
+
+// 首頁與「對戰準備」頁。choices 依序是：我方、敵方、難度、事件、地圖。
+const $=id=>document.getElementById(id)
+const races=Object.keys(RACES),levels=['簡單','普通','困難']
+const looks={kingdom:['castle_k','crusader'],undead:['castle_u','vampire'],elf:['castle_e','unicorn']}
+const key='twin-keeps-setup'
+const pick=(name,cls,team)=>`<img class="${cls}" src="ui/m/${name}_${team}.webp" alt="" draggable="false">`
+const pair=(race,team)=>pick(looks[race][0],'fort',team)+pick(looks[race][1],'hero',team)
+const roads={
+  plain:'<path d="M12 40 32 18H88L108 40 88 62H32Z"/>',
+  fork:'<path d="M12 40 30 14H90L108 40 90 66H30ZM12 40H108"/>',
+  mine:'<path d="M12 40 32 18H88L108 40 88 62H32Z"/>'
+}
+const chart=id=>`<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" fill="#6f9c45"/><path d="M57-2Q64 20 59 40T62 82" fill="none" stroke="#49b6cf" stroke-width="9"/>
+  <g fill="none" stroke="#e9c27c" stroke-width="7" stroke-linejoin="round">${roads[id]}</g>
+  ${id==='mine'?'<path d="m60 8 9 10-9 11-9-11Z" fill="#ffd447" stroke="#7a3c08" stroke-width="2.5"/>':''}
+  <circle cx="12" cy="40" r="8" fill="#2f7be0" stroke="#fff2c4" stroke-width="2"/><circle cx="108" cy="40" r="8" fill="#d8323b" stroke="#fff2c4" stroke-width="2"/></svg>`
+
+export function raceCards(team,chosen,choose){
+  const row=document.createElement('div')
+  row.className='races '+team
+  for(const race of races){
+    const b=document.createElement('button')
+    b.className='race '+race
+    b.innerHTML=`<span class="view">${pair(race,team)}</span><b>${RACES[race].name}</b>`
+    b.setAttribute('aria-pressed',race===chosen)
+    b.onclick=()=>{
+      for(const other of row.children)other.setAttribute('aria-pressed',other===b)
+      choose(race)
+    }
+    row.append(b)
+  }
+  return row
+}
+export class Menu{
+  constructor(flags,changed){
+    this.changed=changed
+    this.choices=['kingdom','undead','普通','關','plain']
+    this.remember=flags.get('debug')!=='1'&&flags.get('auto')!=='1'
+    if(this.remember)this.load()
+    else [flags.get('blue')||flags.get('race'),flags.get('red')||flags.get('enemy')].forEach((r,i)=>{if(races.includes(r))this.choices[i]=r})
+    this.build()
+    // 先抓好第二頁的底圖，翻頁時按鈕才不會慢一拍。
+    this.art=['btn-gold','btn-oak','frame','wood','card-kingdom','card-undead','card-elf'].map(name=>Object.assign(new Image(),{src:'ui/'+name+'.webp'}))
+  }
+  load(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(key))
+      const valid=[races,races,levels,['關','開'],MAPS.map(m=>m.id)]
+      valid.forEach((list,i)=>{if(list.includes(saved?.[i]))this.choices[i]=saved[i]})
+    }catch{}
+  }
+  set(i,value){
+    if(this.choices[i]===value)return
+    this.choices[i]=value
+    this.changed()
+    if(this.remember)try{localStorage.setItem(key,JSON.stringify(this.choices))}catch{}
+  }
+  field(title,name,...nodes){
+    const box=document.createElement('section')
+    box.className='field '+name
+    box.setAttribute('aria-label',title)
+    box.innerHTML='<h3>'+title+'</h3>'
+    box.append(...nodes)
+    return box
+  }
+  group(cls,items,i){
+    const row=document.createElement('div')
+    row.className=cls
+    for(const [value,html,label] of items){
+      const b=document.createElement('button')
+      b.innerHTML=html
+      if(label)b.setAttribute('aria-label',label)
+      b.setAttribute('aria-pressed',this.choices[i]===value)
+      b.onclick=()=>{
+        for(const other of row.children)other.setAttribute('aria-pressed',other===b)
+        this.set(i,value)
+      }
+      row.append(b)
+    }
+    return row
+  }
+  build(){
+    const c=this.choices
+    const events=document.createElement('button')
+    events.className='switch'
+    events.setAttribute('role','switch')
+    const show=()=>{
+      const on=c[3]==='開'
+      events.setAttribute('aria-checked',on)
+      events.innerHTML='<span>隨機事件<small>濃霧、商隊、寶箱、戰鼓</small></span><i class="knob">'+(on?'開':'關')+'</i>'
+    }
+    events.onclick=()=>{this.set(3,c[3]==='開'?'關':'開');show()}
+    show()
+    $('options').replaceChildren(
+      this.field('我方陣營','mine',raceCards('blue',c[0],r=>this.set(0,r))),
+      this.field('敵方陣營','foe',raceCards('red',c[1],r=>this.set(1,r))),
+      this.field('難度','level',this.group('segments',levels.map(l=>[l,l]),2)),
+      this.field('地圖','maps',this.group('charts',MAPS.map(m=>[m.id,chart(m.id)+'<b>'+m.name+'</b>',m.name+(m.description?'，'+m.description:'')]),4)),
+      events)
+  }
+  // 首頁三張模式卡；對戰卡畫出上次選的兩個陣營。
+  home(records,stars,total){
+    const [blue,red]=this.choices
+    const next=records.stars.findIndex(row=>!row[0])
+    const cards=[
+      ['toBattle','對戰',`<span class="side blue">${pair(blue,'blue')}</span><span class="side red">${pair(red,'red')}</span><i class="i swords"></i>`,'蓋兵營，攻破敵方主城'],
+      ['toCampaign','闖關',pick('castle_u','fort','red')+pick('footman','hero','blue'),next<0?'全部過關　★'+stars+'／'+total:'第 '+(next+1)+' 關　★'+stars+'／'+total],
+      ['toEndless','無盡',pick('zombie','hero left','red')+pick('banshee','hero right','red')+pick('golem','hero boss','red'),records.wave?'最高第 '+records.wave+' 波':'看你能撐幾波']
+    ]
+    for(const [id,name,art,note] of cards)$(id).innerHTML=`<span class="view">${art}</span><span class="plank"><b>${name}</b><small>${note}</small></span>`
+  }
+  page(kind){
+    const endless=kind==='endless'
+    $('lobby').hidden=!!kind
+    $('setup').hidden=!kind
+    $('title').dataset.page=kind||'home'
+    if(!kind)return
+    $('setupName').textContent=endless?'無盡模式':'對戰準備'
+    for(const child of $('options').children)child.hidden=endless&&!child.classList.contains('mine')
+    $('best').hidden=!endless
+    $('start').textContent='出戰'
+    $('setup').scrollTop=0
+  }
+}

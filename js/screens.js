@@ -1,6 +1,7 @@
 import {CAMPAIGN,ENDLESS,EVENTS,ART,ACHIEVEMENTS,totalStars} from './modes.js'
 import {finish,saveRecords} from './records.js'
 import {RACES} from './data.js'
+import {raceCards} from './menu.js'
 
 const $=id=>document.getElementById(id)
 const clock=t=>Math.floor(t/60)+'：'+String(Math.floor(t%60)).padStart(2,'0')
@@ -21,33 +22,34 @@ function open(id,html){
   return d
 }
 export class Screens{
-  constructor(ui,choices){
+  constructor(ui,menu){
     this.ui=ui
-    this.choices=choices
+    this.menu=menu
+    this.choices=menu.choices
     this.kind='battle'
     this.unlock=new URLSearchParams(location.search).get('unlock')==='1'
-    ;[...$('modes').children].forEach((b,i)=>b.onclick=()=>{
-      ui.pending=null
-      if(i===1)return this.campaign()
-      this.kind=i?'endless':'battle'
-      this.home()
-    })
+    $('toBattle').onclick=()=>this.setup('battle')
+    $('toCampaign').onclick=()=>this.campaign()
+    $('toEndless').onclick=()=>this.setup('endless')
+    $('leave').onclick=()=>this.home()
     $('records').onclick=()=>this.records()
     $('next').onclick=()=>this.play('campaign',{level:ui.sim.mode.level+1,race:ui.sim.races[0]})
+    this.home()
   }
   home(){
-    const endless=this.kind==='endless'
-    ;[...$('modes').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===(endless?2:0)))
-    ;[...$('options').children].forEach((r,i)=>r.hidden=endless&&i>0)
-    $('best').hidden=!endless
+    this.menu.page()
+    this.ui.pending=null
+    this.menu.home(this.ui.records,totalStars(this.ui.records),CAMPAIGN.length*3)
+  }
+  setup(kind){
+    this.ui.pending=null
+    this.kind=kind
+    this.menu.page(kind)
     $('best').textContent='最高紀錄　第 '+this.ui.records.wave+' 波'
-    $('teach').hidden=endless||this.ui.tutorial.flags.get('auto')==='1'
-    document.querySelector('.rules').hidden=endless
-    $('start').textContent=endless?'挑戰無盡':'開始對戰'
   }
   play(kind,arg={}){
     const [race,red,difficulty,events]=this.choices
-    const blue=arg.race||race
+    const blue=Object.hasOwn(RACES,arg.race)?arg.race:race
     const level=CAMPAIGN[(arg.level??arg)-1]
     if(kind==='campaign'&&!level)return
     for(const id of ['result','mission','book'])$(id).close()
@@ -57,7 +59,7 @@ export class Screens{
       const map=arg.map??this.choices[4]
       const mode=(arg.events??(events==='開'))?{eventsInterval:EVENTS.interval}:{}
       if(map!=='plain')mode.map=map
-      this.ui.begin(blue,red,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
+      this.ui.begin(blue,Object.hasOwn(RACES,arg.enemy)?arg.enemy:red,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
     }
   }
   campaign(){
@@ -78,14 +80,10 @@ export class Screens{
   }
   mission(i){
     const l=CAMPAIGN[i]
-    const d=open('mission',`<h2>${l.name}</h2><strong>${RACES[l.enemy].name}・${l.difficulty}</strong>
+    open('mission',`<h2>${l.name}</h2><strong>${RACES[l.enemy].name}・${l.difficulty}</strong>
       <p>${l.rule}</p>${this.goals(i,this.ui.records.stars[i])}
-      <div class="row">${Object.values(RACES).map(r=>'<button>'+r.name+'</button>').join('')}</div>
       <button class="gold" id="go">出戰</button>`)
-    const buttons=d.querySelectorAll('.row button')
-    const select=j=>buttons.forEach((b,k)=>b.setAttribute('aria-pressed',j===k))
-    buttons.forEach((b,j)=>b.onclick=()=>{$('options').firstElementChild.querySelectorAll('button')[j].click();select(j)})
-    select(Object.keys(RACES).indexOf(this.choices[0]))
+    $('go').before(raceCards('blue',this.choices[0],r=>{this.menu.set(0,r);this.menu.build();this.home()}))
     $('go').onclick=()=>this.play('campaign',i+1)
   }
   goals(i,row){

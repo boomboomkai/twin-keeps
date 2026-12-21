@@ -1,6 +1,8 @@
 import {BUILDINGS as B} from './data.js'
 
-export const ART={badges:false,events:false,campaign:false,endless:false,boss:false}
+export const ART={
+  battle_elf:false, // 加入精靈戰鬥曲並設定循環秒數後開啟
+  badges:false,events:false,campaign:false,endless:false,boss:false}
 export const EVENTS={
   interval:75, notice:5, radius:2.6, approach:6, seedMask:0x91a12bc3,
   list:[
@@ -18,7 +20,8 @@ export const ENDLESS={kind:'endless',enemy:'undead',winsNeeded:1,allowed:[null,[
 export function wavePlan(w,n){
   return {count:w.base+Math.floor(n*w.growth), hp:(1+w.hpGrowth*(n-1)**2)*w.ramp**Math.max(0,n-w.late),boss:n%w.bossEvery===0}
 }
-const army=Object.keys(B).filter(k=>!['tower','special'].includes(B[k].kind))
+// 保留舊關卡序列化的建築清單。第九關依建築類別放行新兵營。
+const army=Object.keys(B).filter(k=>!k.startsWith('e_')&&!['tower','special'].includes(B[k].kind))
 const noRescue=s=>!s.rescue
 export const CAMPAIGN=[
   ['邊境初戰','undead','簡單','摧毀敵方主城',{},'6 分鐘內獲勝',s=>s.duration<=360],
@@ -44,13 +47,13 @@ export const ACHIEVEMENTS=[
   ['return','絕地反攻','主城血量低於兩成時獲勝',(r,s)=>s.win&&s.hp<s.maxHp*.2],
   ['hundred','百人斬','一局擊殺 100 個敵兵',(r,s)=>s.kills>=100],
   ['air','制空權','累計擊殺 50 個飛行兵',r=>r.air>=50],
-  ['both','雙城之主','兩族都贏過',r=>r.races.length===2],
+  ['both','雙城之主','兩族都贏過',r=>r.races.includes('kingdom')&&r.races.includes('undead')],
   ['hard','征服困難','贏一場困難對戰',(r,s)=>s.hardWin],
   ['stars','繁星滿天','闖關集滿 30 顆星',r=>totalStars(r)===30],
   ['guard','無盡守望','無盡撐到第 20 波',r=>r.wave>=20]
 ].map(([id,name,description,test],icon)=>({id,name,description,test,icon}))
 export const totalStars=r=>r.stars.flat().filter(Boolean).length
-export const allowed=(mode,side,key)=>mode?.allowed?.[side]?.includes(key)??true
+export const allowed=(mode,side,key)=>mode?.allowed?.[side]===army ? ['barracks','chest'].includes(B[key]?.kind) : mode?.allowed?.[side]?.includes(key)??true
 
 export function reach(d,mode,event){
   if(d.range<=1)return d.range

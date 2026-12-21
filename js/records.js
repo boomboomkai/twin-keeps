@@ -29,7 +29,7 @@ export function loadRecords(storage=()=>localStorage){
     if(data?.version!==r.version)return r
     for(const k of Object.keys(r))if(typeof r[k]==='number'&&Number.isFinite(data[k])&&data[k]>=0)r[k]=data[k]
     r.stars=r.stars.map((row,i)=>row.map((_,j)=>data.stars?.[i]?.[j]===true))
-    for(const [k,items] of [['races',['kingdom','undead']],['badges',ACHIEVEMENTS.map(a=>a.id)]])
+    for(const [k,items] of [['races',['kingdom','undead','elf']],['badges',ACHIEVEMENTS.map(a=>a.id)]])
       if(Array.isArray(data[k]))r[k]=[...new Set(data[k].filter(id=>items.includes(id)))]
   }catch{}
   return r

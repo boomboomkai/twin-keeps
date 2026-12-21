@@ -8,14 +8,12 @@
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;color:#fff2d3;font:var(--scale)/1.4 軍書,serif;font-synthesis:none;font-variant-numeric:lining-nums;overflow:hidden;background:#284531;touch-action:none}
-b,strong,h1,h2,h3,label,button{font-family:石刻,serif;font-weight:400}
-#scene,#title,#hud,#valley{position:fixed;inset:0;width:100%;height:100%}
+b,strong,h2,h3,label,button{font-family:石刻,serif;font-weight:400}
+#scene,#hud,#valley{position:fixed;inset:0;width:100%;height:100%}
 #scene{display:block;touch-action:none}
 #splash{position:fixed;inset:0;width:100%;height:100%;z-index:10001;background:#0e0b10;cursor:pointer;touch-action:none;outline:none}
 body:has(#splash){background:#0e0b10}
-#title{display:grid;place-items:center}
 #valley{z-index:-1}
-#title{isolation:isolate}
 /* 圖示：4×4 手繪圖集 */
 .i{display:inline-block;flex:none;width:1.7em;height:1.7em;vertical-align:middle;background:url(../ui/bits.webp) calc(var(--x)*33.333%) calc(var(--y)*33.333%)/400%;filter:drop-shadow(0 1px 1px #1a0a05a0)}
 .coin{--x:0;--y:0}.glass{--x:1;--y:0}.horn{--x:2;--y:0}.song{--x:3;--y:0}.mute{--x:0;--y:1}.swords{--x:1;--y:1}.sun{--x:2;--y:1}.skull{--x:3;--y:1}.crown{--x:0;--y:2}.broken{--x:1;--y:2}.tower{--x:2;--y:2}.spear{--x:3;--y:2}.close{--x:0;--y:3}.up{--x:1;--y:3}.pouch{--x:2;--y:3}.halt{--x:3;--y:3}
@@ -26,25 +24,12 @@ button:focus-visible{outline:3px solid #ffe384;outline-offset:1px}
 button:active:not(:disabled){transform:translateY(2px) scale(.985);filter:brightness(.92)}
 button:disabled,.poor{cursor:default;filter:saturate(.2) brightness(.72)}
 .gold,[aria-pressed=true]{--plate:url(../ui/btn-gold.webp);color:#4b1f08;text-shadow:0 1px #ffeaa0,0 0 5px #ffe28a}
-#options .row:first-child [aria-pressed=true]{--plate:url(../ui/btn-blue.webp)}
-#options .row:nth-child(2) [aria-pressed=true],#rescue{--plate:url(../ui/btn-red.webp)}
-#options .row:first-child [aria-pressed=true],#options .row:nth-child(2) [aria-pressed=true]{color:#fff8e4;text-shadow:0 2px 2px #1c0d1a,0 0 4px #1c0d1a}
+#rescue{--plate:url(../ui/btn-red.webp)}
 /* 外框：城垛金角＋繩紋木樑 */
 .wood{color:#fff2d3;background:url(../ui/wood.webp) center/300px padding-box;border:calc(var(--fr)*.56) solid transparent;border-image:url(../ui/frame.webp) 115 round;border-image-width:var(--fr);filter:drop-shadow(0 5px 5px #1a0a0570);text-shadow:0 1px 2px #1e0a04,0 0 3px #1e0a04}
 .row{display:flex;align-items:center;gap:.4em}
 .row button{flex:1}
-.menuBody{position:relative;text-align:center;display:grid;justify-items:center;padding-bottom:1vh}
-.crest{position:relative;width:min(760px,92vh,60vw);aspect-ratio:1200/533;background:url(../ui/crest.webp) center/100% 100%;container-type:inline-size;z-index:1;filter:drop-shadow(0 8px 8px #3a1a0a66)}
-h1{position:absolute;inset:39% 22% 18%;display:grid;place-items:center;margin:0;color:#ffd65e;font-size:12.2cqw;line-height:1;white-space:nowrap;letter-spacing:.03em;-webkit-text-stroke:.07em #471a08;paint-order:stroke fill;text-shadow:0 -.022em #fffbe0,0 .025em #e08a25,0 .05em #a4500f,0 .09em #2b0d03,0 .13em .05em #1a070180}
-.setup{--fr:52px;width:clamp(470px,40vw,680px);margin-top:-3.2%;padding:.9em 1em .5em}
-#options .row{margin-bottom:.35em}
 label{color:var(--gold);letter-spacing:.12em;margin-right:.3em;font-size:1.1em}
-#options button{font-size:1.16em;min-height:max(46px,2.8em)}
-#start{width:100%;font-size:1.85em;letter-spacing:.14em;margin:.1em 0 .3em;--v:17px;padding:0}
-.rules{font-size:.95em;line-height:1.5;color:#ffeac4;display:grid;gap:.15em;text-align:left;justify-content:center}
-.rules div{display:flex;align-items:center;gap:.5em}
-.rules p{margin:0}
-#credit{position:absolute;left:calc(env(safe-area-inset-left) + 12px);bottom:8px;margin:0;font-size:12px;color:#fff4d6;text-shadow:0 1px 2px #173022,0 0 4px #173022}
 #hud{pointer-events:none;inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);width:auto;height:auto}
 #hud>*{pointer-events:auto;position:absolute}
 header{--fr:30px;left:50%;transform:translateX(-50%);display:flex;justify-content:center;align-items:center;gap:var(--gap);padding:0 .6em;text-align:center;white-space:nowrap;top:var(--gap);width:min(94%,1320px);height:var(--top)}
@@ -87,7 +72,6 @@ header button{min-width:4.4em}
 .sound,#close{border-image:none}
 .sound{border:0;padding:0;width:56px;height:56px;display:block}
 .sound .i{display:block;width:100%;height:100%}
-#title>.sound{position:absolute;top:max(14px,var(--safe-top));right:max(14px,var(--safe-right));width:66px;height:66px}
 #hud>.sound{right:1.3%;top:calc(var(--top) + 2.4*var(--gap))}
 #rescue{right:1.3%;font-size:1.22em;min-height:3.5em;--v:13px;padding:0 .3em}
 #rescue .i{width:2em;height:2em}
@@ -115,11 +99,6 @@ dialog h2{font-size:2.5em;color:#ffe58f;margin:.1em 0;-webkit-text-stroke:.07em 
 dialog p{font-size:1.3em;margin:.3em 0 .8em}
 @media(max-height:610px),(max-width:1000px){
  :root{--scale:13px;--top:60px;--bottom:104px;--gap:5px;--card:22px}
- .setup{--fr:38px;width:440px;padding:.4em .5em .1em}
- .crest{width:min(62vh,460px)}
- #options .row{margin-bottom:2px}
- #start{font-size:21px;--v:13px}
- .rules{font-size:12px;line-height:1.3}
  header,#deck{width:98%}
  header{--fr:22px;padding:0 .2em}
  .keep{font-size:1em}
@@ -132,16 +111,10 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
  #tip{pointer-events:auto}
  dialog{--fr:40px}
 }
-
 /* 手機橫放：標題放左邊，選單放右邊；戰場介面收成上下兩條。 */
 @media(max-height:500px) and (orientation:landscape){
  :root{--top:50px;--bottom:70px;--gap:3px;--mini:122px;--card:17px}
- .menuBody{grid-template-columns:auto auto;align-items:center;column-gap:6px;padding:0}
- .crest{width:min(44vw,108vh)}
- .setup{width:min(46vw,430px);margin:0;padding:.3em .45em 0 .7em}
  label{font-size:1em;letter-spacing:.04em;margin-right:0}
- #options button{font-size:13.5px;min-height:44px;padding:0}
- #title>.sound{width:52px;height:52px;top:max(6px,var(--safe-top));right:max(6px,var(--safe-right))}
  #hud{inset:max(0px,calc(var(--safe-top) - 4px)) max(0px,calc(var(--safe-right) - 14px)) calc(var(--safe-bottom)*.55) max(0px,calc(var(--safe-left) - 14px))}
  header{--fr:18px;width:min(100% - 8px,720px);gap:7px}
  header button{min-height:38px;min-width:62px;padding:0 2px;--v:7px;font-size:12.5px}
@@ -180,7 +153,6 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 @media(max-width:740px){
  #deck strong{font-size:12px!important}
  #deck b{font-size:11px}
- .more{display:none}
  .actions .i{display:none}
  .actions button{padding:0}
 }
@@ -195,15 +167,11 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
  .keep{font-size:11.5px}
  header{gap:5px}
  h3{font-size:1.1em}
- #start{font-size:18px}
- #options button,.actions button{--v:7px}
+ .actions button{--v:7px}
  .actions button{font-size:11.5px}
- #options button{font-size:12px}
 }
-@media(max-height:360px){.rules{display:none}}
 @media(prefers-reduced-motion:reduce){button,#deck img,.hp i{transition:none}}
 /* 新手教學 */
-#teach{position:absolute;right:max(12px,var(--safe-right));bottom:max(8px,var(--safe-bottom));height:44px;font-size:16px;--v:9px}
 #coach{top:calc(var(--top) + 2.4 * var(--gap));bottom:auto;left:var(--gap);transform:none;width:max-content;gap:.35em;text-align:center;font-size:1.25em;color:#fff3c9}
 #coach button{font-size:.8em}
 #coach span{display:block}
@@ -218,8 +186,6 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 #hud:has(#tip:not([hidden])) #guide{visibility:hidden}
 #hud:has(#info:not([hidden])) #rescue.guided{visibility:visible;right:auto;left:2%;bottom:calc(var(--bottom) + 210px)}
 @media(max-height:500px) and (orientation:landscape){
- #teach{height:40px;min-height:40px;--v:8px;font-size:13px;bottom:4px;right:max(6px,var(--safe-right))}
- .menuBody{padding-bottom:16px}
  #coach{top:calc(var(--top) + 6px);--fr:18px;padding-left:9px;gap:6px;font-size:15.5px}
  #coach button{font-size:12.5px}
  #coach button{min-width:56px;--v:7px;padding:0}
@@ -228,23 +194,10 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
  #hud:has(#info:not([hidden])) #rescue.guided{bottom:calc(var(--bottom) + 9px);left:32%}
  #hud:has(#info:not([hidden])) #coach{max-width:54%}
 }
-@media(max-height:390px) and (min-height:361px){
- .setup{--fr:30px}
- .rules{line-height:1.15}
-}
 @media(prefers-reduced-motion:reduce){#hud>#guide{animation:none}}
 /* 直向：上方戰況、下方兩排牌組，中間保留給戰場。 */
 :root.tall{--top:100px;--bottom:clamp(176px,26vh,236px);--card:20px;--scale:14px}
-.tall #title{padding:calc(var(--safe-top) + 46px) var(--safe-right) calc(var(--safe-bottom) + 58px) var(--safe-left);overflow:auto;touch-action:pan-y}
-.tall .menuBody{width:min(100%,490px);padding:0;grid-template-columns:100%}
-.tall .crest{width:min(100%,52vh)}
-.tall .setup{width:96%;--fr:30px;padding:6px}
-.tall #options button{font-size:15px;--v:7px;padding:0}
-.tall #start{font-size:21px}
-.tall #title>.sound,.tall #hud>.sound{width:44px;height:44px;right:6px}
-.tall #title>.sound{top:var(--safe-top);right:calc(var(--safe-right) + 6px)}
-.tall #credit{left:calc(var(--safe-left) + 6px);bottom:calc(var(--safe-bottom) + 18px);font-size:11px}
-.tall #teach{bottom:calc(var(--safe-bottom) + 5px);right:calc(var(--safe-right) + 6px);font-size:14px}
+.tall #hud>.sound{width:44px;height:44px;right:6px}
 .tall dialog{width:min(94vw,440px);--fr:32px;padding:8px}
 .tall dialog h2{font-size:2em}
 .tall header{top:0;--fr:18px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:44px 34px;gap:2px 4px;padding:0 5px}
@@ -289,25 +242,12 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 .tall .actions{padding:2px 0;bottom:-4px}
 .tall .actions button{font-size:13px;--v:6px}
 .tall #hud:has(#info:not([hidden])) #rescue{visibility:visible;bottom:calc(var(--bottom) + 27vh + 8px);right:5px;left:auto}
-
 /* 模式選單和戰報共用木框，短螢幕只捲動框內內容。 */
-#title{grid-template:100% / 100%}
-.menuBody{max-height:100%;width:min(100%,800px);grid-template-rows:auto minmax(0,1fr)}
-.crest{width:min(60vw,65vh,720px);pointer-events:none}
-.setup,dialog.wood{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
-.setup{max-height:calc(70dvh - 48px);margin-top:-2%;min-height:0}
-#modes{margin-bottom:.5em}
-#best{margin:.8em;color:var(--gold)}
-#extras{position:absolute;right:calc(var(--safe-right) + 8px);bottom:calc(var(--safe-bottom) + 5px)}
-#extras #teach{position:static;min-height:44px}
-#extras button{flex:auto}
-#options label{font-size:1em;letter-spacing:0}
-.tall .setup{max-height:calc(100dvh - 104px - min(43vw,22vh) - var(--safe-top) - var(--safe-bottom))}
-.tall #credit{font-size:9px;max-width:38%;bottom:6px}
+dialog.wood{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
 dialog.wood{--fr:32px;width:min(96vw,470px);max-width:96vw;max-height:94dvh;padding:10px;font-size:clamp(14px,1.2vw,18px)}
 dialog.wood h2{font-size:1.65em;line-height:44px;margin:0}
 dialog.wood p{font-size:1.08em;margin:.45em 0}
-dialog.wood button,#modes button{min-width:44px;min-height:44px;--v:7px;padding:0 3px}
+dialog.wood button{min-width:44px;min-height:44px;--v:7px;padding:0 3px}
 .dismiss{position:sticky;float:right;top:0;width:44px;margin-left:-44px;z-index:5}
 #trail{position:relative;max-width:336px;margin:6px auto;display:grid;gap:16px;padding:3px 0;background-size:100% 100%}
 #trail svg{position:absolute;width:100%;height:100%;inset:0}
@@ -329,47 +269,28 @@ dialog.wood button,#modes button{min-width:44px;min-height:44px;--v:7px;padding:
 .tall #hud>#notice{top:calc(var(--top) + 56px);left:59%;font-size:13px}
 #hud>#quit{z-index:6;top:43%;left:50%;transform:translateX(-50%)}
 @media(max-height:500px) and (orientation:landscape){
- .menuBody{grid-template-columns:40% 56%;grid-template-rows:minmax(0,1fr);height:100%;padding:0}
- .crest{width:100%}
- .setup{margin:0;width:100%;max-height:96dvh;--fr:24px}
- #extras{right:auto;left:3%;bottom:30px}
- #title>.sound{right:auto;left:6px;z-index:2}
- #options label{font-size:12px}
- #options button,#modes button{--v:5px;padding:0}
- #modes{margin-bottom:2px}
- #start{min-height:44px;--v:8px;margin:0}
- .rules{display:none}
  #hud>#notice{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
- dialog *,#modes *{animation:none;transition:none;scroll-behavior:auto}
+ dialog *{animation:none;transition:none;scroll-behavior:auto}
 }
-
 #hud header button,#hud #coach button,#hud #placement button{min-height:44px}
 #hud #close,#hud .sound{min-width:44px;min-height:44px}
 @media(max-height:500px) and (orientation:landscape){
  #hud:has(#coach:not([hidden]),#placement:not([hidden])) #notice{top:calc(var(--top) + 76px)}
 }
-
 #trail>.i{position:absolute;right:8%;bottom:2%;font-size:1.7em}
 #trail>.crown{bottom:auto;top:2%;left:5%}
 #trail button:active:not(:disabled){transform:translateX(-50%)}
 @media(max-width:640px){
- #options label{flex-shrink:0}
  #trail button{font-size:12px;padding:0}
 }
-@media(max-height:700px) and (orientation:portrait){.rules{display:none}}
 /* 價格一定蓋在建築圖上面。 */
 #deck strong{position:relative;z-index:1}
-
-#options .settings button{min-width:0;min-height:44px;white-space:nowrap;padding:0 2px}
-#options .settings button:first-child{flex:1.55}
-
-@media(min-width:1001px) and (min-height:611px) and (max-height:800px){
- .setup{--fr:40px;padding-block:5px}
- #options .row{margin-bottom:3px}
- #start{margin:0 0 4px}
-}
 /* 橫式三岔地圖：建造提示移到右側，不擋最外排建地。 */
 .wide #placement{left:auto;right:max(12px,var(--safe-right));transform:none;top:auto;bottom:calc(var(--bottom) + 3 * var(--gap))}
 @media(min-height:501px){.wide #placement{bottom:calc(var(--bottom) + 3 * var(--gap) + 62px)}}
+.i.leaf{background:url(../ui/leaf.webp) center/contain no-repeat}
+#deck.elf button:before{background:linear-gradient(#58c6a0,#b5edd1 52%,#fff0c9)}
+#deck.elf button:after{border-image-source:url(../ui/card-elf.webp)}
+.healNumber{position:fixed;pointer-events:none;color:#82ff91;text-shadow:0 1px 3px #063a26,0 0 2px #063a26;font-size:16px}

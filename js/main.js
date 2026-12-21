@@ -41,7 +41,7 @@ if(flags.get('debug')==='1'){
   meter.style.cssText='position:fixed;left:8px;top:21%;background:#20150cba;color:white;padding:4px;font-size:12px;pointer-events:none;z-index:10'
   document.body.append(meter)
 }
-if(auto)ui.begin('kingdom','undead','普通')
+if(auto)ui.begin(...ui.screens.choices.slice(0,3))
 // 依戰況選曲：任一座主城剩三成血就換成緊張的曲子，直到這一局結束。
 function score(){
   if(ui.menu)return 'menu'

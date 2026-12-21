@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js'
-import {BUILDINGS,UNITS} from './data.js'
+import {BUILDINGS,UNITS,buildingModel} from './data.js'
 import {DT} from './sim.js'
 import {buildBuilding,BUILD_LENGTH} from './models_buildings.js'
 
@@ -99,8 +99,7 @@ export class Houses {
     this.sites=new Map()
   }
   kind(e,races){
-    const dark=races[e.side]==='undead'
-    return e.type==='castle'?dark?'castle_u':'castle_k':e.type==='chest'&&dark?'chest_u':e.type
+    return buildingModel(e.type,races[e.side])
   }
   reset(){for(const s of this.sites.values())s.reset()}
   upload(){for(const s of this.sites.values())s.upload()}
@@ -114,7 +113,7 @@ export class Houses {
     let clip='idle',t=now,progress
     if(deadFor>=0){clip='fall';t=Math.min(deadFor,FALL_TIME-.001)}
     else if(e.remaining){clip='build';progress=1-Math.max(0,e.remaining-alpha*DT)/e.duration}
-    else if(d?.unit||d?.skill==='raise'){
+    else if(d?.unit||d?.skill==='raise'||d?.skill==='spring'){
       // 大門（巨顎）在士兵出現前打開，走出去後關上。
       const since=(d.unit?UNITS[d.unit].spawn:d.cd)-left
       if(left<OPEN){clip='work';t=OPEN-left}

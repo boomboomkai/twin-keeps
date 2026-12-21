@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js'
 import {MORE} from './models_buildings2.js'
 import {MORE as DARK} from './models_buildings3.js'
+import {MORE as ELF} from './models_buildings4.js'
 
 // 建築造型。每棟由數個「部件」組成，部件各自有建造順序與倒塌方式。
 // 座標正面朝 +Z（面向鏡頭），一般建築佔地 ±1.37，主城半徑約 3.5。
@@ -463,7 +464,7 @@ const KINDS={
   return {top:6.5,big:true,act(a){jaw.position.y=.2-a*.2;jaw.position.z=.62+a*.28;jaw.rotation.x=a*.28},live(t){jaw.rotation.x=.04+.04*Math.sin(t*2)}}
  }
 }
-Object.assign(KINDS,MORE,DARK)
+Object.assign(KINDS,MORE,DARK,ELF)
 export const BUILDING_KINDS=Object.keys(KINDS)
 
 export function buildBuilding(kind,team='blue'){
@@ -489,6 +490,13 @@ export function buildBuilding(kind,team='blue'){
   const j=joint(group);form(j,/tower|necro|skulls/.test(kind)?violet:spec.big||/bansh|chest/.test(kind)?soul:toxic,0,0,0,.2,.6,.2,7,[[-.5,0,.3],[-.1,.7],[.2,1],[.42,.7],[.5,.3]]);for(const s of [-1,1])form(j,dark,s*.075,.1,.18,.04,.1,.03,5,ball);return {j,a:i*2.1,r:R*.5}
  }):[]
  K.finish()
+ // 植物部件的局部包圍盒用於萎縮時貼地；不影響既有兩族。
+ const plantBounds=spec.plant?parts.map(({j})=>{
+  group.updateMatrixWorld(true)
+  const inv=j.matrixWorld.clone().invert(),box=new T.Box3(),m=new T.Matrix4()
+  j.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();m.multiplyMatrices(inv,o.matrixWorld);box.union(o.geometry.boundingBox.clone().applyMatrix4(m))}})
+  return {j,box}
+ }):[]
  const rest=[];group.traverse(o=>{if(!o.isMesh&&o!==group)rest.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone()])})
  const extras=[scaf,...chunks.map(c=>c.j),...dust.map(c=>c.j),...souls.map(c=>c.j)]
 
@@ -519,17 +527,27 @@ export function buildBuilding(kind,team='blue'){
   }else if(clip==='hit'){
    const u=(t%BUILD_LENGTH.hit)/BUILD_LENGTH.hit,a=Math.exp(-u*6)*(spec.big?.5:1)
    body.position.x=Math.sin(u*55)*.07*a;body.rotation.z=Math.sin(u*48)*.035*a;body.scale.y=1-.04*a
-   for(const {j,a:q,r,v} of chunks.slice(0,5)){const y=H*.5+v*u*1.1-6*u*u*1.4;j.visible=y>0&&u<.85;j.position.set(Math.sin(q)*r*(.8+u),y,Math.cos(q)*r*(.8+u));j.scale.setScalar(.55);j.rotation.set(u*9,q,u*7)}
+   for(const {j,a:q,r,v} of chunks.slice(0,5)){const y=H*.5+v*u*1.1-6*u*u*1.4;j.visible=y>(spec.plant?.24:0)&&u<.85;j.position.set(Math.sin(q)*r*(.8+u),y,Math.cos(q)*r*(.8+u));j.scale.setScalar(.55);j.rotation.set(u*9,q,u*7)}
   }else if(clip==='build'){
    const b=progress??clamp((t%BUILD_LENGTH.build)/(BUILD_LENGTH.build-.5),0,1)
    for(const {j,y,at,rise} of parts){
     const u=clamp((b-.06-at*.72)/.2,0,1);j.visible=u>0
-    if(rise){const e=1-(1-u)**3;j.scale.y*=Math.max(.001,e+Math.sin(Math.PI*u)*.08);j.position.y=y}
+    if(spec.plant){const e=smooth(u,0,1);j.scale.multiplyScalar(Math.max(.001,e));j.position.y=y*e}
+    else if(rise){const e=1-(1-u)**3;j.scale.y*=Math.max(.001,e+Math.sin(Math.PI*u)*.08);j.position.y=y}
     else{const e=u<.7?(u/.7)**2:1-Math.sin((u-.7)/.3*Math.PI)*.06;j.position.y=y+(1-e)*1.5;j.scale.multiplyScalar(.5+.5*smooth(u,0,.5))}
    }
-   scaf.visible=b<.999
+   scaf.visible=!spec.plant&&b<.999
    posts.forEach((j,i)=>{const s=smooth(b,i*.006,.1+i*.006)*(1-smooth(b,.86+i*.006,.93+i*.006));j.visible=s>.01;j.scale.setScalar(Math.max(.001,s))})
    if(b>.9)puff((b-.9)*8,.55)
+  }else if(clip==='fall'&&spec.plant){
+   const u=clamp(t/BUILD_LENGTH.fall,0,1)
+   for(const {j,x,y,z,at,dir} of parts){
+    const wilt=smooth(u,.08+at*.1,.5+at*.12),gone=smooth(u,.52+at*.12,.92+at*.04)
+    j.rotation.z+=Math.sin(dir)*wilt*.32;j.rotation.x+=Math.cos(dir)*wilt*.2
+    j.scale.multiplyScalar(Math.max(.001,1-gone));j.scale.y*=1-.45*wilt
+    j.position.set(x+Math.sin(dir)*wilt*.16,y*(1-wilt*.72)*(1-gone),z+Math.cos(dir)*wilt*.16)
+    j.visible=gone<1
+   }
   }else if(clip==='fall'){
    const big=spec.big?1.15:1,u=(t%BUILD_LENGTH.fall)/big
    const pre=smooth(u,0,.12)*(1-smooth(u,.28,.4));body.position.x=Math.sin(u*70)*.05*pre
@@ -563,6 +581,12 @@ export function buildBuilding(kind,team='blue'){
     const s=(u-.75-i*.13)/1.15;j.visible=s>0&&s<1;if(!j.visible)continue
     j.position.set(Math.sin(a+s*2.5)*r,.4+s*H*1.05,Math.cos(a+s*2.5)*r);j.rotation.z=Math.sin(s*9+a)*.25;j.scale.setScalar((spec.big?1.7:1.1)*Math.sin(Math.PI*s)**.5)
    }
+  }
+  if(spec.plant&&(clip==='fall'||clip==='build'))for(const {j,box} of plantBounds){
+   if(!j.visible)continue
+   j.updateMatrix()
+   const min=box.clone().applyMatrix4(j.matrix).min.y
+   if(min<0)j.position.y-=min
   }
  }
  update('idle',0)

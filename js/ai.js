@@ -25,6 +25,7 @@ export class AI {
     if (s.time < this.next) return
     this.next = s.time + [18, 4, 1.25][level]
 
+    const forest = s.races.includes('elf')
     const cards = RACES[s.races[side]].build
     const own = s.buildings.filter(b => b.side === side && b.hp > 0)
     const camps = own.filter(b => B[b.type].unit)
@@ -34,6 +35,7 @@ export class AI {
     const armor = {}, attack = {}
     let enemies = 0, siege = 0, ranged = 0, kills = 0, air = 0, total = 0, danger = 0
     function count(u, weight) {
+      if(forest)weight *= (1+(u.heal?u.heal[0]/u.heal[1]*u.cd/u.dmg[0]:0)+(u.charge?(u.charge[0]-1)/5:0))/(1-(u.dodge||0))
       armor[u.armor] = (armor[u.armor] || 0) + weight
       attack[u.atk] = (attack[u.atk] || 0) + weight
       total += weight
@@ -96,18 +98,23 @@ export class AI {
       Math.abs(b.z - MAP.laneZ[threatened]) < B[b.type].range)
     const lead = hard && camps.length - s.buildings.filter(b => b.side !== side && B[b.type].unit).length
     // 對手全力擴軍時先跟上產量，明顯領先或對方也分錢支援才轉型。
-    const support = hard && (lead >= 5 || s.buildings.some(b => b.side !== side &&
+    const support = hard && ((forest && B[cards[6]].pulse && camps.length>=9) || lead >= 5 || s.buildings.some(b => b.side !== side &&
       (!B[b.type].unit || !RACES[s.races[b.side]].build.includes(b.type))))
+    // 快速部隊壓入半場，先用緩速塔拖住攻勢。
+    if (forest && B[cards[5]].slow && pushed>=3 && camps.length>=5 && !own.some(b=>B[b.type].kind==="tower") && slots.length && can(cards[5])) {
+      build(cards[5],MAP.laneZ[threatened],23)
+      return
+    }
     if (support && slots.length && camps.length >= 8) {
       const has = kind => own.some(b => B[b.type].kind === kind)
       const ready = key => s.gold[side] >= B[key].cost
       // 在兵營前方攔截，側翼受壓才花錢蓋塔。
-      if (pushed && !has('tower') && can(cards[5])) {
+      if ((pushed || B[cards[5]].slow && enemies>=8) && !has('tower') && can(cards[5])) {
         if (ready(cards[5])) build(cards[5], MAP.laneZ[threatened], 25.5)
         return
       }
       // 兩城健康才存金庫。有塔掩護時容許較大的兵潮，避免反覆中斷存錢。
-      if (lead >= -2 && pushed <= (has('tower') ? 12 : 6) && danger < 3 && !urgent && s.time < 260 && can('chest') &&
+      if ((lead >= -2 || B[cards[6]].pulse && lead>=-4) && pushed <= (B[cards[6]].pulse ? 14 : has('tower') ? 12 : 6) && danger < 3 && !urgent && s.time < 260 && can('chest') &&
           s.castles.every(c => c.hp > c.maxHp * 0.65) && !has('chest')) {
         if (ready('chest')) build('chest', 0, MAP.convergeX)
         return
@@ -135,7 +142,7 @@ export class AI {
     const supportAt = level ? 6 : 2
     if (!expand && can(cards[6]) && (!level || !air || camps.length >= 3) && slots.length &&
         camps.length >= supportAt && !danger && !improving &&
-        specials < (level ? 1 : Math.floor(camps.length / 2)) && (!urgent || specials < 1)) {
+        specials < (level || B[cards[6]].pulse ? 1 : Math.floor(camps.length / 2)) && (!urgent || specials < 1)) {
       build(cards[6], 0, MAP.convergeX - 4)
       return
     }
@@ -148,6 +155,13 @@ export class AI {
       for (const a in attack) margin -= attack[a] * D[a][u.armor]
       if (u.noAir || (!u.air && u.range <= 1)) margin -= air * 2
       const copies = camps.filter(b => b.type === key).length
+      if(forest){
+        const healing=u.heal ? u.heal[0]/u.heal[1]*u.cd/u.dmg[0] : 0
+        const burst=u.charge ? (u.charge[0]-1)/u.charge[1] : 0
+        const trait=(u.charge ? .32/(1+copies):0)+(u.atk==='siege'&&u.range<=1 ? (u.bash ? (hard ? .27 : .42) : .86)/(1+copies):0)+healing*(camps.length?1:-1)+burst+(u.dodge||0)+(u.slow?.[0]||0)
+        margin+=trait*(total||1)
+        if(!level) return trait+s.random()*2-copies*.5-B[key].cost/450+(air>total*.35&&u.range>1&&!u.noAir?1.8:0)+(u.air?1.05:0)
+      }
       if (active) {
         // 每金產量：耐打與火力取幾何平均，升級要算進原價。
         const power = Math.sqrt(u.hp * (1 + u.def * 0.05) * (u.dmg[0] + u.dmg[1]) / (2 * u.cd))

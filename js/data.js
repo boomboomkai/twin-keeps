@@ -31,6 +31,15 @@ export const MAP = { halfW: 48, halfH: 24, castleX: 41, laneZ: [-7.5, 7.5], lane
 
 // dmg: [最小, 最大]；range<=1 為近戰；proj 為投射物樣式
 export const UNITS = {
+  // 翠影精靈
+  dancer: {name:'葉刃舞者',hp:257,atk:'normal',dmg:[22,30],cd:1.15,range:.9,speed:2.7,armor:'medium',def:2,spawn:12,dodge:.2},
+  windmaster: {name:'風刃宗師',hp:510,atk:'normal',dmg:[46,60],cd:1.15,range:.9,speed:2.7,armor:'medium',def:4,spawn:15,dodge:.28},
+  ranger: {name:'長弓遊俠',hp:186,atk:'pierce',dmg:[26,36],cd:1.6,range:5.4,speed:2.2,armor:'light',def:1,spawn:12,proj:'arrow',crit:[.15,1.6]},
+  starbow: {name:'星弓神射',hp:370,atk:'pierce',dmg:[62,82],cd:1.6,range:6,speed:2.2,armor:'light',def:2,spawn:16,proj:'arrow',crit:[.2,1.8]},
+  priestess: {name:'月泉祭司',hp:185,atk:'magic',dmg:[31,41],cd:1.8,range:3.2,speed:2.1,armor:'none',def:1,spawn:14,proj:'moon',heal:[35,4,4.5]},
+  treant: {name:'古樹守衛',hp:1150,atk:'siege',dmg:[98,124],cd:1.9,range:.95,speed:1.7,armor:'heavy',def:7,spawn:19},
+  unicorn: {name:'獨角獸騎士',hp:610,atk:'hero',dmg:[50,68],cd:1.5,range:.9,speed:3,armor:'heavy',def:4,spawn:15,charge:[2,5]},
+  moonhorn: {name:'月角騎士',hp:880,atk:'hero',dmg:[80,104],cd:1.5,range:.9,speed:3,armor:'heavy',def:6,spawn:20,charge:[2.5,4]},
   // 曙光王國
   footman:   { name: '劍盾兵', hp: 300, atk: 'normal', dmg: [22, 30], cd: 1.3, range: 0.9, speed: 2.2, armor: 'heavy', def: 3, spawn: 12 },
   guardian:  { name: '鐵壁衛士', hp: 680, atk: 'normal', dmg: [42, 56], cd: 1.3, range: 0.9, speed: 2.0, armor: 'heavy', def: 6, spawn: 15, dodge: 0.12 },
@@ -78,11 +87,29 @@ export const BUILDINGS = {
   d_tower:   { name: '魂火塔', kind: 'tower', cost: 180, hp: 1500, atk: 'chaos', dmg: [70, 88], cd: 1, range: 6.5, proj: 'orb' },
   d_skulls:  { name: '骸骨祭台', kind: 'special', cost: 170, hp: 1200, skill: 'raise', cd: 9 },
 
-  chest:     { name: '王家金庫', undead: '亡者寶庫', kind: 'chest', cost: 320, hp: 700 },
+  e_dance: {name:'葉刃庭',kind:'barracks',cost:110,unit:'dancer',hp:1200,upg:['e_wind']},
+  e_wind: {name:'風刃庭',kind:'barracks',cost:180,unit:'windmaster',hp:1400},
+  e_bow: {name:'長弓屋',kind:'barracks',cost:150,unit:'ranger',hp:1100,upg:['e_star']},
+  e_star: {name:'星弓閣',kind:'barracks',cost:190,unit:'starbow',hp:1300},
+  e_moon: {name:'月泉祠',kind:'barracks',cost:190,unit:'priestess',hp:1100},
+  e_tree: {name:'古樹苗圃',kind:'barracks',cost:310,unit:'treant',hp:1400},
+  e_unicorn: {name:'獨角牧場',kind:'barracks',cost:240,unit:'unicorn',hp:1300,upg:['e_horn']},
+  e_horn: {name:'月角聖壇',kind:'barracks',cost:250,unit:'moonhorn',hp:1500},
+  e_thorn: {name:'荊棘樹塔',kind:'tower',cost:170,hp:1500,atk:'pierce',dmg:[68,86],cd:1,range:7,proj:'thorn',slow:[.35,2]},
+  e_life: {name:'生命之泉',kind:'special',cost:170,hp:1100,skill:'spring',cd:12,pulse:85},
+  chest:     { elf:'樹心寶庫', name: '王家金庫', undead: '亡者寶庫', kind: 'chest', cost: 320, hp: 700 },
 };
 export const BUILDING_DEF = 5; // 所有建築護甲值（類型皆為 fort）
 
 export const RACES = {
   kingdom: { name: '曙光王國', build: ['b_foot', 'b_marks', 'b_mortar', 'b_crus', 'b_griff', 'k_tower', 'k_cannon', 'chest'] },
   undead:  { name: '永夜亡者', build: ['d_zombie', 'd_necro', 'd_vamp', 'd_bansh', 'd_golem', 'd_tower', 'd_skulls', 'chest'] },
+  elf: {name:'翠影精靈',build:['e_dance','e_bow','e_moon','e_tree','e_unicorn','e_thorn','e_life','chest']},
 };
+const elfCards=RACES.elf.build.flatMap(key=>[key,...(BUILDINGS[key].upg||[])])
+export const elfUnits=new Set(elfCards.map(key=>BUILDINGS[key].unit).filter(Boolean))
+export function buildingModel(type,race){
+  if(type==='castle')return {kingdom:'castle_k',undead:'castle_u',elf:'castle_e'}[race]
+  if(type==='chest')return {undead:'chest_u',elf:'e_vault'}[race]||type
+  return type
+}

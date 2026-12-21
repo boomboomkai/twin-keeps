@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js'
-import {UNITS} from './data.js'
+import {UNITS,elfUnits} from './data.js'
 import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
 import {AIR} from './models_death.js'
@@ -10,6 +10,14 @@ import {AIR} from './models_death.js'
 // sink：倒下後沉入地面的深度；跪著的兵種比較高，要沉得更深。
 // fly：飛行高度，倒下時會墜落到地面。
 const LOOKS={
+  dancer:{variant:'A',scale:.78,walk:1.65,contact:.62,top:2.55},
+  windmaster:{variant:'A',scale:.78*SIZE.windmaster,walk:1.65,contact:.62,top:2.65},
+  ranger:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
+  starbow:{variant:'A',scale:.78*SIZE.starbow,walk:1.5,contact:.62,top:2.7},
+  priestess:{variant:'A',scale:.8*SIZE.priestess,walk:1.25,contact:.62,top:2.85},
+  treant:{variant:'A',scale:.86*SIZE.treant,walk:1.25,contact:.62,top:2.65,back:.85,sink:1.4},
+  unicorn:{variant:'A',scale:.78*SIZE.unicorn,walk:1.65,contact:.62,top:2.85,back:.4},
+  moonhorn:{variant:'A',scale:.78*SIZE.moonhorn,walk:1.65,contact:.62,top:2.95,back:.45},
   footman:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
   guardian:{variant:'A',scale:.78*SIZE.guardian,walk:1.55,contact:.62,top:2.75,sink:2.1},
   zombie:{variant:'A',scale:.88,walk:1.45,contact:.62,top:2.2,sink:1.7},
@@ -29,8 +37,9 @@ const LOOKS={
   banshee:{variant:'A',scale:.84*SIZE.banshee,walk:1.1,contact:.62,top:2.6},
   golem:{variant:'A',scale:.86*SIZE.golem,walk:1.25,contact:.62,top:2.35,back:.85,sink:1.4}
 }
-const MAX=160, ATTACK_END=1.62, HURT_END=.72
+const MAX=300, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7
+export const deathTime=kind=>elfUnits.has(kind)?2.46:DEATH_TIME
 const clamp=T.MathUtils.clamp
 // 木橋的橋面和主城的石台比地面高，站上去的人與貼地效果要跟著墊高。
 const deck=(MAP,x,z)=>.17*(1-T.MathUtils.smoothstep(Math.abs(x),3.45,3.85))+.45*(1-T.MathUtils.smoothstep(Math.hypot(Math.abs(x)-MAP.castleX,z),3.25,3.6))
@@ -62,6 +71,8 @@ class Squad {
     if(this.count>=MAX)return
     const {group,update}=this.actor
     update(clip,t)
+    // 放弦後由戰場投射物接手，預覽模型自己的箭只參與搭箭。
+    if(this.actor.rig.arrow&&clip==='attack'&&t>=.62)this.actor.rig.arrow.scale.setScalar(0)
     group.position.set(x,y,z)
     group.updateMatrixWorld(true)
     for(const part of this.parts){
@@ -112,11 +123,13 @@ export class Troops {
     let y=floor+(look.fly||0)*(deadFor<0?1:1-T.MathUtils.smoothstep(deadFor,0,.5)**2)
     if(deadFor>=0){
       clip='death';t=deadFor
-      if(!AIR.has(e.type))y-=this.scale*(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
+      if(!elfUnits.has(e.type)&&!AIR.has(e.type))y-=this.scale*(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
     }else{
       const step=Math.hypot(e.x-e.px,e.z-e.pz)
       const since=now-(fx?.hitAt??-9),left=Math.max(0,e.timer-alpha*DT)
-      if(step>UNITS[e.type].speed*DT*.5){
+      if(now-(fx?.healAt??-9)<1.65){
+        clip='heal';t=Math.max(0,now-fx.healAt)
+      }else if(step>UNITS[e.type].speed*DT*.5){
         clip='walk';t=t*look.walk
       }else if(since<cd+.1){
         // 收招在下一次起手前做完，起手剛好在冷卻結束時命中。

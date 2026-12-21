@@ -1,3 +1,4 @@
+import {elfDeath} from './models_elf_death.js'
 // 各兵種的專屬退場效果。每個函式先加上平常藏起來的特效零件，再傳回 [底層動作, 覆寫動作]。
 // e 是倒下後經過的秒數；約 1.65 秒前要演完（戰場上 1.15 秒後屍體會沉入地面，AIR 內的兵種除外）。
 import {puff} from './models_ranged.js'
@@ -347,6 +348,7 @@ const DEATH={
 const T01=v=>Math.min(1,Math.max(0,v))
 
 export function deathOf(kind,ctx){
+ if(ctx.rig.elf)return elfDeath(kind,ctx)
  if(!DEATH[kind])return null
  const X=tools(ctx.T,ctx.group,ctx.joint),[base,run]=DEATH[kind]({...ctx,X})
  return {base,run}

@@ -11,6 +11,7 @@ export class Feel {
     this.enabled=enabled
     this.reduced=reduced
     this.pool=Array.from({length:18},()=>({life:0,x:0,z:0,size:0,dark:false,rescue:false}))
+    this.magic=Array.from({length:48},()=>({life:0}))
     this.hits=[0,0]
     if(enabled&&typeof document!=='undefined'){
       this.overlay=document.createElement('div')
@@ -20,6 +21,8 @@ export class Feel {
     this.reset()
   }
   reset(){
+    this.spellIndex=this.nextHeal=0
+    for(const a of this.magic)a.life=0
     this.warmPending=false
     this.time=this.trauma=this.freeze=this.slow=this.cursor=this.pulse=0
     this.hits[0]=this.hits[1]=this.small=this.red=this.next=0
@@ -80,8 +83,28 @@ export class Feel {
     out.rotateZ(noise(t+12.6)*a*.004)
     return out
   }
-  event({type,entity:e,target}){
+  spell(kind,e,gain){
+    const a=this.magic[this.spellIndex++%this.magic.length]
+    Object.assign(a,{kind,x:e.x,z:e.z,life:.65})
+    if(kind!=='heal'||e.side||this.time<this.nextHeal||!this.overlay)return
+    const {x,y}=this.view.project(e.x,e.z,2.3)
+    if(x<0||y<0||x>this.view.w||y>this.view.h)return
+    this.nextHeal=this.time+.32
+    const label=document.createElement('b')
+    label.className='healNumber'
+    label.textContent='+'+Math.ceil(gain)
+    label.style.left=x+'px';label.style.top=y+'px'
+    this.overlay.after(label)
+    const float=label.animate([{opacity:1},{opacity:0,transform:this.reduced?'none':'translateY(-24px)'}],850)
+    float.onfinish=()=>label.remove()
+  }
+  event({type,entity:e,target,gain}){
     if(!this.enabled||!e)return
+    if(type==='impact')this.spell(UNITS[e.type]?.proj||'thorn',target)
+    if(type==='spring')this.spell(type,e)
+    if(type==='heal'||type==='charge')this.spell(type,target,gain)
+    if(type==='attack'&&UNITS[e.type]?.dodge&&UNITS[e.type].armor==='medium')this.spell('leaf',target)
+    if(type==='attack'&&e.type==='treant')this.spell('crack',target)
     const castle=e.type==='castle',own=castle&&!e.side,rescue=type==='rescue'
     if(rescue||type==='blast'||castle&&type==='destroyed'){
       const a=this.pool[rescue?16+e.side:this.cursor++%16]
@@ -120,6 +143,35 @@ export class Feel {
   }
   draw(put,dt,glow){
     if(!this.enabled)return
+    for(const a of this.magic)if(a.life>0){
+      const {x,z,kind}=a,f=a.life/.65,t=1-f
+      a.life-=dt
+      if(kind==='spring'){
+        const r=1+t*6
+        glow?.put(true,0x68ffbd,x,.23,z,r,.7*f)
+        for(let i=0;i<32;i++){
+          const b=i*Math.PI/16
+          put('bar',0x86ffda,x+r*Math.sin(b),.26,z+r*Math.cos(b),r*.2,.08,.15*f,0,b)
+        }
+      }else if(kind==='leaf'){
+        for(let i=0;i<6;i++){
+          const b=i*.38+3*t
+          put('gem',i%2?0xbcff70:0x52cd80,x+.65*Math.sin(b),.65+i*.16,z+.65*Math.cos(b),.42*f,.14*f,.1,.4,b)
+        }
+      }else if(kind==='crack'){
+        for(let i=0;i<6;i++){
+          const b=i*2.4
+          for(let j=0;j<2;j++)put('bar',0x5c3823,x+(.32+j*.6)*Math.sin(b),.2,z+(.32+j*.6)*Math.cos(b),.14*f,.08,.75,0,b+(j?.32:-.32))
+        }
+      }else{
+        const heal=kind==='heal'
+        const color=kind==='thorn'?0xbaff82:kind==='moon'?0x80eaff:0xffef9a
+        for(let i=0;i<(heal?4:8);i++){
+          const b=i*2.4+t,r=heal?.48:t*1.6,w=.14*f
+          put('bar',heal?(i%2?0x60ff94:0x56efff):color,x+r*Math.sin(b),heal?.6+t*1.7+i*.18:1+Math.sin(i*4)*t,z+r*Math.cos(b),w,w*2.4,w,b)
+        }
+      }
+    }
     for(const a of this.pool){
       if(a.life<=0)continue
       const {x,z,size,dark,rescue}=a,t=1-a.life/(rescue?.9:LAND),fade=1-t
