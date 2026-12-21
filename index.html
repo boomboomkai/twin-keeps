@@ -2,14 +2,10 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<script>
-// 手機改由 phone.html 開啟。
-{let frame;try{frame=frameElement}catch{}
-if(matchMedia('(pointer:coarse)').matches&&frame?.id!=='stage'){document.documentElement.style.display='none';location.replace('phone.html'+location.search)}}
-</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script>
 document.documentElement.classList.toggle('tall',matchMedia('(orientation:portrait)').matches)
+document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 </script>
 <title>雙城戰線</title>
 <meta name="description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">

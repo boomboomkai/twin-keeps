@@ -4,10 +4,11 @@
 /* 介面字型：獅尾加糖宋體 */
 @font-face{font-family:石刻;src:url(../fonts/heading.woff2)}
 @font-face{font-family:軍書;src:url(../fonts/text.woff2)}
-:root{--safe-top:env(safe-area-inset-top);--safe-right:env(safe-area-inset-right);--safe-bottom:env(safe-area-inset-bottom);--safe-left:env(safe-area-inset-left);--gap:clamp(5px,.7vw,12px);--top:clamp(72px,9vh,98px);--bottom:clamp(136px,19vh,196px);--gold:#ffdc81;--scale:clamp(14px,1.1vw,20px);--fr:34px;--card:clamp(26px,2.3vw,40px)}
+:root{--vh:1vh;--safe-top:env(safe-area-inset-top);--safe-right:env(safe-area-inset-right);--safe-bottom:env(safe-area-inset-bottom);--safe-left:env(safe-area-inset-left);--gap:clamp(5px,.7vw,12px);--top:clamp(72px,calc(var(--vh)*9),98px);--bottom:clamp(136px,calc(var(--vh)*19),196px);--gold:#ffdc81;--scale:clamp(14px,1.1vw,20px);--fr:34px;--card:clamp(26px,2.3vw,40px)}
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;color:#fff2d3;font:var(--scale)/1.4 軍書,serif;font-synthesis:none;font-variant-numeric:lining-nums;overflow:hidden;background:#284531;touch-action:none}
+html{height:100%;overflow:hidden;background:#0e0b10;overscroll-behavior:none}
+body{position:fixed;inset:0;margin:0;color:#fff2d3;font:var(--scale)/1.4 軍書,serif;font-synthesis:none;font-variant-numeric:lining-nums;overflow:hidden;background:#284531;touch-action:none}
 b,strong,h2,h3,label,button{font-family:石刻,serif;font-weight:400}
 #scene,#hud{position:fixed;inset:0;width:100%;height:100%}
 #scene{display:block;touch-action:none}
@@ -195,7 +196,7 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 }
 @media(prefers-reduced-motion:reduce){#hud>#guide{animation:none}}
 /* 直向：上方戰況、下方兩排牌組，中間保留給戰場。 */
-:root.tall{--top:100px;--bottom:clamp(176px,26vh,236px);--card:20px;--scale:14px}
+:root.tall{--top:100px;--bottom:clamp(176px,calc(var(--vh)*26),236px);--card:20px;--scale:14px}
 .tall #hud>.sound{width:44px;height:44px;right:6px}
 .tall dialog{width:min(94vw,440px);--fr:32px;padding:8px}
 .tall dialog h2{font-size:2em}
@@ -235,15 +236,15 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 }
 .tall #hud>#guide{width:38px}
 .tall aside{--fr:20px;width:min(98%,480px);padding:4px 8px;font-size:13px}
-.tall #info{top:auto;bottom:calc(var(--bottom) + 5px);max-height:27vh;right:50%;transform:translateX(50%)}
+.tall #info{top:auto;bottom:calc(var(--bottom) + 5px);max-height:calc(var(--vh)*27);right:50%;transform:translateX(50%)}
 .tall #close{position:sticky;top:0;z-index:1}
 .tall #info .actions{clear:both}
 .tall .actions{padding:2px 0;bottom:-4px}
 .tall .actions button{font-size:13px;--v:6px}
-.tall #hud:has(#info:not([hidden])) #rescue{visibility:visible;bottom:calc(var(--bottom) + 27vh + 8px);right:5px;left:auto}
+.tall #hud:has(#info:not([hidden])) #rescue{visibility:visible;bottom:calc(var(--bottom) + calc(var(--vh)*27) + 8px);right:5px;left:auto}
 /* 模式選單和戰報共用木框，短螢幕只捲動框內內容。 */
 dialog.wood{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
-dialog.wood{--fr:32px;width:min(96vw,470px);max-width:96vw;max-height:94dvh;padding:10px;font-size:clamp(14px,1.2vw,18px)}
+dialog.wood{--fr:32px;width:min(96vw,470px);max-width:96vw;max-height:calc(var(--vh)*94);padding:10px;font-size:clamp(14px,1.2vw,18px)}
 dialog.wood h2{font-size:1.65em;line-height:44px;margin:0}
 dialog.wood p{font-size:1.08em;margin:.45em 0}
 dialog.wood button{min-width:44px;min-height:44px;--v:7px;padding:0 3px}

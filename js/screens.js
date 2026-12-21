@@ -77,7 +77,10 @@ export class Screens{
     if(ART.campaign)$('trail').style.backgroundImage='url(ui/campaign.webp)'
     else $('trail').insertAdjacentHTML('afterbegin','<i class="i tower"></i><i class="i crown"></i>')
     const at=r.stars.findIndex(row=>!row[0])
-    book.querySelectorAll('#trail button')[at<0?9:at].scrollIntoView({block:'center'})
+    // 轉向後視窗大小會變，重新把目前關卡移到中間。
+    const level=book.querySelectorAll('#trail button')[at<0?9:at],center=()=>level.scrollIntoView({block:'center'})
+    center()
+    new ResizeObserver(()=>level.isConnected&&center()).observe(book)
     book.querySelectorAll('#trail button').forEach((b,i)=>b.onclick=()=>this.mission(i))
   }
   mission(i){

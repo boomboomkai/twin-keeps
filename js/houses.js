@@ -103,6 +103,16 @@ export class Houses {
   }
   reset(){for(const s of this.sites.values())s.reset()}
   upload(){for(const s of this.sites.values())s.upload()}
+  // 視線打到這棟建築外形的距離；沒打到回傳 Infinity。模型放在原點，所以把視線平移過去比對。
+  hit(ray,e,races){
+    const site=this.sites.get(this.kind(e,races)+e.side)
+    if(!site)return Infinity
+    const o=ray.ray.origin
+    o.x-=e.x;o.z-=e.z
+    const list=ray.intersectObjects(site.meshes.filter(shown),false)
+    o.x+=e.x;o.z+=e.z
+    return list[0]?.distance??Infinity
+  }
   // now 是戰場時間；deadFor 是被摧毀後經過的秒數。回傳血條高度。
   add(e,kind,fx,now,alpha,flash,deadFor=-1,paidAt=-9){
     const key=kind+e.side

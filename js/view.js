@@ -221,6 +221,9 @@ export class View {
     this.resize=()=>{
       this.w=canvas.clientWidth||innerWidth
       this.h=canvas.clientHeight||innerHeight
+      document.documentElement.style.setProperty('--vh',this.h/100+'px')
+      if(scrollX||scrollY)scrollTo(0,0) // 有些手機轉向後會偷偷捲動頁面
+      this.release?.()
       // 手機橫放時畫面矮，鏡頭拉近、也不能拉得太遠，兵才看得清楚。
       const small=Math.min(this.w,this.h)<=500
       const wide=this.map.laneZ.length>2
@@ -285,7 +288,7 @@ export class View {
     if(!saved||this.touching)return
     const width=2*Math.max(...this.map.rows.map(Math.abs))+4
     const target=this.placing&&!this.tall?this.frameWide():this.placing?{distance:Math.max(saved.distance,this.fit*width/(this.map.laneZ.length>2?34:27)+5.5),x:-25,z:0}:saved
-    const k=this.feel.reduced?1:1-Math.exp(-14*dt)
+    const k=this.feel.reduced?1:1-Math.exp(-24*dt)
     let done=true
     for(const key of ['distance','x','z']){
       if((this.sheet||saved.panned)&&key!=='distance')continue
@@ -346,22 +349,51 @@ export class View {
     this.ray.setFromCamera({x:x*2/this.w-1,y:1-y*2/this.h},this.camera)
     return this.ray.ray.intersectPlane(this.plane,new T.Vector3())
   }
+  // 視線打到立體方塊的距離；沒打到回傳 Infinity。
+  hitBox(x,z,half,low,high) {
+    const {origin:o,direction:d}=this.ray.ray
+    let near=0,far=Infinity
+    for(const [from,dir,a,b] of [[o.x,d.x,x-half,x+half],[o.y,d.y,low,high],[o.z,d.z,z-half,z+half]]){
+      if(Math.abs(dir)<1e-6){
+        if(from<a||from>b)return Infinity
+        continue
+      }
+      const t=(a-from)/dir,u=(b-from)/dir
+      near=Math.max(near,Math.min(t,u))
+      far=Math.min(far,Math.max(t,u))
+    }
+    return near<=far?near:Infinity
+  }
   pick(x,y) {
     const p=this.ground(x,y),s=this.sim
-    if(this.building){
-      const slot=s.slots.find(t=>!t.side&&!t.building&&Math.max(Math.abs(t.x-p.x),Math.abs(t.z-p.z))<this.map.slot/2)
+    if(this.building&&p){
+      // 先看手指正下方，差一點點就選最近的空地。
+      let slot=null,near=this.map.slot/2+(this.touch?1:.4)
+      for(const t of s.slots){
+        if(t.side||t.building)continue
+        const d=Math.max(Math.abs(t.x-p.x),Math.abs(t.z-p.z))
+        if(d<near){near=d;slot=t}
+      }
       if(slot)return slot
     }
-    let found=null, best=Infinity
-    for(const e of [...s.castles,...s.buildings,...s.units]){
-      const unit=UNITS[e.type],castle=e.type==='castle'
-      const center=this.project(e.x,e.z,unit?(unit.air?2.3:.65):castle?1.8:1)
-      const r=Math.max(this.touch?20:12,(castle?2.8:unit?.air?1.1:unit ? .72:1.5)*this.h/this.distance*1.27)
-      const dist=Math.hypot(x-center.x,y-center.y)
-      if((dist<=r || Math.hypot(p.x-e.x,p.z-e.z)<(castle?2.9:unit ? .6:1.48))&&dist<best){
-        found=e
-        best=dist
-      }
+    // 看到什麼就選什麼：用外形判斷，屋頂也點得到，前面的會擋住後面的。
+    let found=null,best=Infinity
+    const all=[...s.castles,...s.buildings,...s.units]
+    for(const e of all){
+      const unit=UNITS[e.type],k=this.troops.scale
+      const d=unit?this.hitBox(e.x,e.z,.55*k,unit.air?1.2:0,(unit.air?3.4:1.9)*k)
+        :this.houses.hit(this.ray,e,s.races)
+      if(d<best){best=d;found=e}
+    }
+    if(found)return found
+    // 沒正中時，先看腳下的地塊（施工中的建築還很矮），再選手指範圍內最近的。
+    const under=p&&all.find(e=>!UNITS[e.type]&&Math.max(Math.abs(e.x-p.x),Math.abs(e.z-p.z))<(e.type==='castle'?2.9:1.5))
+    if(under)return under
+    best=this.touch?24:12
+    for(const e of all){
+      const unit=UNITS[e.type],c=this.project(e.x,e.z,unit?(unit.air?2.3:.8):1.2)
+      const d=Math.hypot(x-c.x,y-c.y)
+      if(d<best){best=d;found=e}
     }
     return found
   }
@@ -376,6 +408,14 @@ export class View {
       this.place()
     }
     c.style.touchAction='none'
+    // 換算成畫布上的位置，畫布被瀏覽器移動或縮放時也不會偏。
+    const at=e=>{
+      const r=c.getBoundingClientRect()
+      return {x:(e.clientX-r.left)*this.w/r.width,y:(e.clientY-r.top)*this.h/r.height}
+    }
+    // 畫面轉向時手指可能還按著，舊紀錄要清掉，否則之後每次點都會被當成拖曳。
+    this.release=()=>{pointers.clear();this.touching=false}
+    for(const t of ['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false})
     c.addEventListener('wheel',e=>{
       e.preventDefault()
       zoom(Math.exp(clamp(e.deltaY,-200,200)*.0012))
@@ -384,14 +424,16 @@ export class View {
       if(e.button!==0)return
       this.touching=true
       c.setPointerCapture(e.pointerId)
-      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY})
+      if(e.isPrimary)pointers.clear()
+      const {x,y}=at(e)
+      pointers.set(e.pointerId,{x,y,sx:x,sy:y})
       dragged=pointers.size>1
     })
     c.addEventListener('pointermove',e=>{
       const a=pointers.get(e.pointerId)
       if(!a)return
-      const x=e.clientX,y=e.clientY
-      if(!dragged&&Math.hypot(x-a.sx,y-a.sy)<8)return
+      const {x,y}=at(e)
+      if(!dragged&&Math.hypot(x-a.sx,y-a.sy)<(e.pointerType==='mouse'?8:12))return
       dragged=true
       if(pointers.size===2){
         const d=gap()
@@ -406,7 +448,7 @@ export class View {
     c.addEventListener('pointerup',e=>{
       if(!pointers.delete(e.pointerId))return
       this.touching=pointers.size>0
-      if(!dragged)onTap(this.pick(e.clientX,e.clientY))
+      if(!dragged){const {x,y}=at(e);onTap(this.pick(x,y))}
     })
     c.addEventListener('lostpointercapture',e=>{pointers.delete(e.pointerId);this.touching=pointers.size>0})
     window.addEventListener('keydown',e=>this.keys.add(e.code))

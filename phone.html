@@ -2,45 +2,13 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>雙城戰線</title>
-<meta name="description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">
-<meta name="theme-color" content="#0e0b10">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="雙城戰線">
-<link rel="icon" sizes="192x192" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="manifest" href="site.webmanifest">
-<style>
-html,body{margin:0;height:100%;overflow:hidden;background:#0e0b10;touch-action:none;overscroll-behavior:none}
-#stage{position:fixed;left:0;top:0;border:0;display:block}
-#edge{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-</style>
-</head>
-<body>
-<iframe id="stage" title="雙城戰線" allow="autoplay;fullscreen"></iframe>
-<div id="edge"></div>
+<style>html{background:#0e0b10}</style>
 <script>
-const stage=document.querySelector('#stage'),edge=document.querySelector('#edge')
-let seen=''
-function fit(){
-  const w=innerWidth,h=innerHeight,css=getComputedStyle(edge)
-  const inset=['Top','Right','Bottom','Left'].map(k=>css['padding'+k])
-  const root=stage.contentDocument?.documentElement,key=[w,h,...inset,!!root?.dataset.stage].join()
-  if(key===seen)return
-  seen=key
-  stage.style.width=w+'px'
-  stage.style.height=h+'px'
-  const [top,right,bottom,left]=inset
-  if(root)for(const [k,v] of Object.entries({top,right,bottom,left}))root.style.setProperty('--safe-'+k,v)
-}
-stage.onload=()=>{stage.contentDocument.documentElement.dataset.stage=1;fit();stage.contentWindow.focus()}
-stage.src='index.html'+location.search
-for(const t of ['resize','orientationchange'])addEventListener(t,fit)
-// 有些手機轉完方向才更新尺寸，定時再對一次。
-setInterval(fit,250)
-fit()
+// 舊網址：手機現在直接開 index.html。加上 v=2，免得讀到暫存的舊首頁又被轉回來。
+location.replace('index.html?v=2'+location.search.replace('?','&'))
 </script>
-</body>
+</head>
+<body></body>
 </html>
