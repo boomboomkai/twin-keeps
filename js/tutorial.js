@@ -114,7 +114,9 @@ export class Tutorial {
       if(this.age<90&&!this.upgraded){
         if(b){
           const lack=Math.ceil(B[B[b.type].upg[0]].cost-gold)
-          return this.show(lack>0?'點兵營升級，還差'+lack+'金':'點你的兵營，花金幣升級',b===ui.selected?'upgrade':b)
+          // 金幣不夠時只提示等待，不指升級鍵。
+          if(lack>0)return this.show('金幣還差'+lack+'，存夠就能升級')
+          return this.show('點你的兵營，花金幣升級',b===ui.selected?'upgrade':b)
         }
         if(this.debugStep===5&&!a)return this.show('點你的兵營，花金幣升級')
         if(s.buildings.some(b=>own(b)&&B[b.type].upg))return this.show('等兵營蓋好，就能升級')
