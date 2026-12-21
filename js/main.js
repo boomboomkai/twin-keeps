@@ -91,6 +91,7 @@ function frame(now){
       frames=0
     }
   }else sample=now
+  if(!intro&&ui.menu)music.prepare(ui.screens.track||'battle_'+ui.screens.choices[0])
   if(!intro)music.play(score(),ui.menu||sim.winner!==null||!ui.paused?1:.35)
   requestAnimationFrame(frame)
 }

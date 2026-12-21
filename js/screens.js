@@ -37,6 +37,7 @@ export class Screens{
     this.home()
   }
   home(){
+    this.track=null
     this.menu.page()
     this.ui.pending=null
     this.menu.home(this.ui.records,totalStars(this.ui.records),CAMPAIGN.length*3)
@@ -44,6 +45,7 @@ export class Screens{
   setup(kind){
     this.ui.pending=null
     this.kind=kind
+    this.track=kind==='endless'?'endless':null
     this.menu.page(kind)
     $('best').textContent='最高紀錄　第 '+this.ui.records.wave+' 波'
   }
@@ -80,10 +82,12 @@ export class Screens{
   }
   mission(i){
     const l=CAMPAIGN[i]
+    const track=l.mode.boss?'boss':null
+    this.track=track
     open('mission',`<h2>${l.name}</h2><strong>${RACES[l.enemy].name}・${l.difficulty}</strong>
       <p>${l.rule}</p>${this.goals(i,this.ui.records.stars[i])}
       <button class="gold" id="go">出戰</button>`)
-    $('go').before(raceCards('blue',this.choices[0],r=>{this.menu.set(0,r);this.menu.build();this.home()}))
+    $('go').before(raceCards('blue',this.choices[0],r=>{this.menu.set(0,r);this.menu.build();this.home();this.track=track}))
     $('go').onclick=()=>this.play('campaign',i+1)
   }
   goals(i,row){

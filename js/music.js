@@ -27,9 +27,11 @@ export class Music {
     this.mode=MODES.indexOf(saved)<0?2:MODES.indexOf(saved)
     this.buttons=[...buttons]
     this.buffers=new Map()
+    this.files=new Map()
     this.level=1
     for(const b of this.buttons)b.onclick=()=>this.toggle()
     this.label()
+    if(this.mode===2)this.fetch('menu').catch(()=>{}) // 片頭播放時就先抓
     // 瀏覽器規定要先有點擊才能出聲。
     const wake=()=>{
       if(this.mode)this.open()
@@ -64,7 +66,7 @@ export class Music {
       this.master.connect(this.ctx.destination)
     }
     this.breathe()
-    if(this.mode===2&&this.name&&!this.source)this.begin(this.name)
+    if(this.mode===2&&this.name&&this.source?.name!==this.name)this.begin(this.name)
   }
   // 靜音或切到別的分頁時整個停住，回來再接著播。
   breathe(){
@@ -80,8 +82,8 @@ export class Music {
     }
     if(name===this.name)return
     this.name=name
-    this.fade()
-    if(this.ctx&&this.mode===2)this.begin(name)
+    // 舊曲子先繼續播，新曲子備好了才換過去，中間不會沒有音樂。
+    if(this.ctx&&this.mode===2&&this.source?.name!==name)this.begin(name)
   }
   fade(){
     const old=this.source
@@ -91,24 +93,44 @@ export class Music {
     old.gain.gain.setTargetAtTime(0,t,.35)
     old.node.stop(t+2)
   }
-  load(name){
-    if(!this.buffers.has(name)){
+  // 先把檔案抓下來備用（壓縮檔很小，全部留著）；失敗就清掉，下次再試。
+  fetch(name){
+    if(!this.files.has(name)){
       const job=fetch(new URL(`../music/${name}.mp3`,import.meta.url)).then(r=>{
         if(!r.ok)throw Error(r.status)
         return r.arrayBuffer()
-      }).then(data=>this.ctx.decodeAudioData(data))
+      })
+      job.catch(()=>this.files.delete(name))
+      this.files.set(name,job)
+    }
+    return this.files.get(name)
+  }
+  // 選單曲響起後，趁玩家還在選項目，先抓等一下要用的曲子。
+  prepare(name){
+    if(this.mode<2||this.source?.name!=='menu'||this.files.has(name)||performance.now()<(this.waitUntil||0))return
+    this.fetch(name).catch(()=>{this.waitUntil=performance.now()+4000})
+  }
+  load(name){
+    if(!this.buffers.has(name)){
+      // 解碼會吃掉原始資料，所以給它一份複本。
+      const job=this.fetch(name).then(data=>this.ctx.decodeAudioData(data.slice(0)))
       job.catch(()=>this.buffers.delete(name))
       this.buffers.set(name,job)
     }
     return this.buffers.get(name)
   }
-  async begin(name){
-    // 只留正在用的曲子；開戰時先備好緊張曲，切換才不會空白。
-    const keep=[name,...name.startsWith('battle')?['battle_danger']:[]]
+  async begin(name,tries=0){
+    // 解碼後的曲子很佔記憶體，只留正在用的，和隨時可能切換過去的那一首。
+    const next=name.startsWith('battle')?'battle_danger':name==='endless'?'boss':name==='boss'&&this.files.has('endless')?'endless':null
+    const keep=[name,this.source?.name,next]
     for(const k of this.buffers.keys())if(!keep.includes(k))this.buffers.delete(k)
     let buffer
-    try{buffer=await this.load(name)}catch{return}
-    if(this.name!==name||this.source||this.mode<2)return
+    try{buffer=await this.load(name)}catch{
+      if(this.name===name&&tries<5)setTimeout(()=>{if(this.name===name&&this.mode===2&&this.source?.name!==name)this.begin(name,tries+1)},3000)
+      return
+    }
+    if(this.name!==name||this.source?.name===name||this.mode<2)return
+    this.fade()
     const node=this.ctx.createBufferSource(),gain=this.ctx.createGain(),loop=LOOPS[name],t=this.ctx.currentTime
     node.buffer=buffer
     if(loop){node.loop=true;[node.loopStart,node.loopEnd]=loop}
@@ -117,6 +139,12 @@ export class Music {
     node.connect(gain).connect(this.master)
     node.start()
     this.source={name,node,gain}
-    for(const k of keep)this.load(k).catch(()=>{})
+    for(const k of this.buffers.keys())if(k!==name&&k!==next)this.buffers.delete(k)
+    if(name==='menu')return
+    // 依序抓，不和正在播的搶頻寬；勝負曲只抓檔案，要用時再解碼。
+    try{
+      if(next&&this.name===name)await this.load(next)
+      for(const k of ['victory','defeat'])if(LOOPS[name]&&this.name===name)await this.fetch(k)
+    }catch{}
   }
 }
