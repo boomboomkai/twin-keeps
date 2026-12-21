@@ -1,6 +1,7 @@
+import {mapFor,nearestLane,routes} from './maps.js'
 import {allowed,EVENTS,eventDraw,wavePlan,reach as effectiveRange} from './modes.js'
 import {resetStats,stats} from './records.js'
-import {RULES as R, MAP as M, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF} from './data.js'
+import {RULES as R, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF} from './data.js'
 
 export const DT = 1/20
 export function tax(gross) {
@@ -14,15 +15,17 @@ export function damage(roll,atk,armor,def) {
 const dir = side => side ? -1 : 1
 const distance2 = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2
 const cell = (x,z) => Math.floor(x/5)+32*Math.floor(z/5)
-const laneZ = (x,lane) => M.laneZ[lane]*Math.min(1,Math.max(0,(M.castleX-Math.abs(x))/(M.castleX-M.convergeX)))
+const laneZ = (M,x,lane) => M.laneZ[lane]*Math.min(1,Math.max(0,(M.castleX-Math.abs(x))/(M.castleX-M.convergeX)))
 const canHit = (a,b) => !b.air || (!a.noAir && (a.air || a.range>1))
 function alive(a){return a.hp>0}
 
 export class Sim {
-  constructor(blue='kingdom',red='undead',seed=1) {
-    this.reset(blue,red,seed)
+  constructor(blue='kingdom',red='undead',seed=1,mode=null) {
+    this.reset(blue,red,seed,mode)
   }
   reset(blue,red,seed,mode=null) {
+    // 地圖是唯讀設定，不列入每局序列化的動態狀態。
+    Object.defineProperty(this,'map',{value:mapFor(mode?.kind?null:mode?.map),configurable:true})
     delete this.mode
     delete this.special
     if(mode)this.mode=mode
@@ -39,6 +42,9 @@ export class Sim {
   get winsNeeded(){return this.mode?.winsNeeded??R.winsNeeded}
   nextRound(){
     if(this.wins.includes(this.winsNeeded)) return false
+    const M=this.map
+    delete this.mine
+    if(M.features.mine)this.mine={owner:null,challenger:null,ticks:0}
     resetStats(this)
     this.round++
     this.winner=null
@@ -55,9 +61,8 @@ export class Sim {
     this.grid=new Map()
     this.slots=[]
     this.castles=[0,1].map(side=>{
-      for(let i=0;i<7;i++) for(const z of [-15,-12,-3,0,3,12,15]){
-        if(z===0)continue
-        this.slots.push({side,x:-dir(side)*(13.5+i*M.slot),z,building:null})
+      for(const x of M.columns) for(const z of M.rows){
+        this.slots.push({side,x:-dir(side)*x,z,building:null})
       }
       return this.entity(side,'castle',-dir(side)*M.castleX,0,R.castleHp,2.4)
     })
@@ -103,7 +108,7 @@ export class Sim {
     if(f.active&&this.time>=f.end)this.endEvent()
     if(f.active?.id==='chest'){
       const nearest=[Infinity,Infinity]
-      for(const u of this.units)if(alive(u)&&u.expires>this.time)nearest[u.side]=Math.min(nearest[u.side],u.x*u.x+u.z*u.z)
+      for(const u of this.units)if(alive(u)&&u.expires>this.time)nearest[u.side]=Math.min(nearest[u.side],u.x*u.x+(u.z-this.map.features.chestZ)**2)
       const side=+(nearest[1]<nearest[0])
       if(nearest[0]!==nearest[1]&&nearest[side]<=EVENTS.radius**2){
         this.gain(side,f.active.gold)
@@ -113,7 +118,22 @@ export class Sim {
       }
     }
   }
+  capture(){
+    const m=this.mine
+    let lead=0
+    for(const u of this.units)if(alive(u)&&Math.abs(u.x)<=5)lead+=dir(u.side)
+    const side=lead===0?null:+(lead<0)
+    if(side!==m.challenger||side===m.owner)m.ticks=0
+    m.challenger=side===m.owner?null:side
+    if(m.challenger!==null&&++m.ticks===3/DT){
+      m.owner=side
+      m.challenger=null
+      m.ticks=0
+      this.events.push({type:'mineTaken',side,entity:this.castles[side]})
+    }
+  }
   wave(w){
+    const M=this.map
     const n=++this.special.wave,plan=wavePlan(w,n)
     const live=this.units.filter(u=>u.side&&alive(u))
     const count=Math.min(w.cap-live.length,plan.count)
@@ -149,7 +169,7 @@ export class Sim {
       if(kind==='chest') mult+=R.chestBonus*R.chestDecay**k++
       else gross+=b.spent*R[kind+'Income']
     }
-    return tax(gross*mult)
+    return tax(gross*mult)+(this.mine?.owner===side?12:0)
   }
   construct(b,key){
     const d=B[key]
@@ -170,7 +190,7 @@ export class Sim {
       !RACES[this.races[side]].build.includes(key) || this.gold[side]<B[key].cost) return false
     if(key==='chest' && this.buildings.filter(b=>b.side===side && b.type===key && alive(b)).length>=R.chestMax)return false
     const b=this.entity(side,key,slot.x,slot.z,B[key].hp,1.35)
-    Object.assign(b,{slot,spent:0,lane:+(slot.z>0)})
+    Object.assign(b,{slot,spent:0,lane:nearestLane(this.map,slot.z)})
     this.buildings.push(slot.building=b)
     return this.construct(b,key)
   }
@@ -193,12 +213,12 @@ export class Sim {
     this.events.push({type:'rescue',entity:this.castles[side],side})
     return true
   }
-  spawn(side,type,x,z,lane=+(z>0)){
+  spawn(side,type,x,z,lane=nearestLane(this.map,z)){
     const d=U[type]
     const u=this.entity(side,type,x,z,d.hp,type==='golem'?.58:type==='skeleton'?.34:.5)
     Object.assign(u,{lane,armor:d.armor,def:d.def,air:!!d.air,target:null,
       expires:this.time+(d.life||Infinity),raiseAt:this.time+(d.raise||Infinity),
-      poison:0,poisonTicks:0,stun:0,slow:0,slowUntil:0,dx:0,dz:0,joining:Math.abs(z-laneZ(x,lane))>1})
+      poison:0,poisonTicks:0,stun:0,slow:0,slowUntil:0,dx:0,dz:0,joining:Math.abs(z-laneZ(this.map,x,lane))>1})
     stats(this,side).spawned++
     this.units.push(u)
     this.emit('spawn',u)
@@ -283,7 +303,8 @@ export class Sim {
     if(d.kind==='chest' || (b.timer-=DT)>1e-8)return
     if(d.unit){
       this.spawn(b.side,d.unit,b.x,b.z,b.lane)
-      if(Math.abs(b.z)<Math.abs(M.laneZ[0]))b.lane=1-b.lane
+      const [first,second]=routes(this.map,b.z)
+      b.lane=b.lane===first&&second!=null?second:first
       b.timer=U[d.unit].spawn*(this.mode?.spawnFactor?.[b.side]??1)
     }else if(d.skill==='raise'){
       this.raise(b,true);b.timer=d.cd
@@ -341,11 +362,11 @@ export class Sim {
       if(t && distance2(u,t)<=(range+t.r)**2){
         if(u.timer<1e-8)this.attack(u,t,d)
       }else{
-        const lane=laneZ(u.x,u.lane)
+        const lane=laneZ(this.map,u.x,u.lane)
         if(Math.abs(lane-u.z)<1.2)u.joining=false // 上了路就往前走，不必擠到正中央
         const seek=event?.id==='chest'&&Math.abs(u.x)<EVENTS.approach
         const dx=seek?-u.x:t?t.x-u.x:u.joining?0:sign*1.5
-        const dz=seek?-u.z:t?t.z-u.z:laneZ(u.x+dx,u.lane)-u.z
+        const dz=seek?this.map.features.chestZ-u.z:t?t.z-u.z:laneZ(this.map,u.x+dx,u.lane)-u.z
         const speed=d.speed*DT*pace*(this.time<u.slowUntil?1-u.slow:1)/Math.max(.1,Math.sqrt(dx*dx+dz*dz))
         sx+=speed*dx;sz+=speed*dz
       }
@@ -355,6 +376,7 @@ export class Sim {
   }
   step(){
     if(this.winner!==null)return
+    const M=this.map
     this.time=++this.tick/20
     if(this.mode?.eventsInterval)this.battlefield()
     if(this.mode?.waves&&this.time%this.mode.waves.interval===0)this.wave(this.mode.waves)
@@ -384,6 +406,7 @@ export class Sim {
       u.z=Math.max(-M.halfH,Math.min(M.halfH,u.z+u.dz))
     }
     this.buildings=this.buildings.filter(alive)
+    if(this.mine)this.capture()
     if(this.tick%(20*R.incomeInterval)===0){
       for(const side of [0,1]){
         const amount=this.income(side)

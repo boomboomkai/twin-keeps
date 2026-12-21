@@ -53,7 +53,12 @@ export class Screens{
     for(const id of ['result','mission','book'])$(id).close()
     if(kind==='campaign')this.ui.begin(blue,level.enemy,level.difficulty,false,level.mode)
     else if(kind==='endless')this.ui.begin(blue,ENDLESS.enemy,'普通',false,ENDLESS)
-    else this.ui.begin(blue,red,difficulty,!!arg.teach,(arg.events??(events==='開'))?{eventsInterval:EVENTS.interval}:null)
+    else {
+      const map=arg.map??this.choices[4]
+      const mode=(arg.events??(events==='開'))?{eventsInterval:EVENTS.interval}:{}
+      if(map!=='plain')mode.map=map
+      this.ui.begin(blue,red,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
+    }
   }
   campaign(){
     const r=this.ui.records
@@ -108,6 +113,7 @@ export class Screens{
     for(const {type,entity:e} of events){
       if(type==='eventStart'&&e.id==='caravan')this.message={text:'商隊抵達，雙方各得 '+e.gold+' 金',event:e}
       else if(type==='chestTaken')this.message={text:(e.side?'敵方':'我方')+'搶到寶箱',event:EVENTS.list[2]}
+      else if(type==='mineTaken')this.message={text:e.side?'敵方佔領金礦':'我方佔領金礦'}
       else if(type==='boss')this.message={text:'首領來襲'}
       else continue
       this.message.until=s.time+EVENTS.notice

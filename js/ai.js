@@ -1,5 +1,6 @@
+import {routes} from './maps.js'
 import {allowed} from './modes.js'
-import { BUILDINGS as B, UNITS as U, RACES, MAP, DAMAGE_TABLE as D } from './data.js'
+import { BUILDINGS as B, UNITS as U, RACES, DAMAGE_TABLE as D } from './data.js'
 
 // 只讀取公開戰況。所有花費、施工與技能冷卻都由模擬器裁定。
 export class AI {
@@ -28,7 +29,8 @@ export class AI {
     const own = s.buildings.filter(b => b.side === side && b.hp > 0)
     const camps = own.filter(b => B[b.type].unit)
     const slots = s.slots.filter(p => p.side === side && !p.building)
-    const pressure = [0, 0], strength = [0, 0]
+    const MAP=s.map
+    const pressure = MAP.laneZ.map(()=>0), strength = MAP.laneZ.map(()=>0)
     const armor = {}, attack = {}
     let enemies = 0, siege = 0, ranged = 0, kills = 0, air = 0, total = 0, danger = 0
     function count(u, weight) {
@@ -59,14 +61,20 @@ export class AI {
       s.rescue(side)
 
     for (const b of camps) {
-      if (Math.abs(b.z) < Math.abs(MAP.laneZ[0])) {
-        strength[0] += 0.5
-        strength[1] += 0.5
-      } else strength[Number(b.z > 0)]++
+      const lanes=routes(MAP,b.z)
+      for(const i of lanes)strength[i]+=1/lanes.length
     }
-    const deficit = strength[0] - strength[1] + (pressure[1] - pressure[0]) * 0.32
-    const lane = deficit === 0 ? Number(s.random() < 0.5) : Number(deficit > 0)
-    const threatened = pressure[0] === pressure[1] ? lane : Number(pressure[1] > pressure[0])
+    const need=pressure.map((p,i)=>p*.32-strength[i])
+    let lane
+    if(need.length===2){
+      const deficit = strength[0] - strength[1] + (pressure[1] - pressure[0]) * 0.32
+      lane = deficit === 0 ? Number(s.random() < 0.5) : Number(deficit > 0)
+    }else{
+      const best=Math.max(...need)
+      const tied=need.flatMap((n,i)=>n===best?[i]:[])
+      lane=tied.length===1?tied[0]:tied[Math.floor(s.random()*tied.length)]
+    }
+    const threatened=pressure[lane]===pushed?lane:pressure.indexOf(pushed)
     const build = (key, row, depth) => {
       let best, distance = Infinity
       for (const p of slots) {
@@ -186,8 +194,16 @@ export class AI {
     if (!choice) return
     if (choice.b) s.upgrade(side, choice.b, choice.key)
     else if (B[choice.key].cost <= s.gold[side]) {
+      if(MAP.laneZ.length===3){
+        const inner=Math.min(...MAP.rows.map(Math.abs))
+        const row=lane===1 ? (strength[0]<strength[2]?-inner:inner) : Math.sign(MAP.laneZ[lane])*MAP.features.flankZ
+        build(choice.key,row,level===1?MAP.features.campX:31)
+        return
+      }
       const middle = !hard && strength[0] === strength[1] && !pushed && s.random() < 0.4
-      build(choice.key, middle ? 0 : Math.sign(MAP.laneZ[lane]) * 12, hard ? 31 : level ? 25 : 32)
+      // 未控制金礦時，將新兵營移近橋頭，縮短增援時間。
+      const depth=s.mine && s.mine.owner!==side ? MAP.features.campX : hard ? 31 : level ? 25 : 32
+      build(choice.key, middle ? 0 : Math.sign(MAP.laneZ[lane])*MAP.features.flankZ, depth)
     }
   }
 }

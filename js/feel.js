@@ -1,4 +1,4 @@
-import {MAP as M,UNITS} from './data.js'
+import {UNITS} from './data.js'
 
 const noise=t=>{
   const i=Math.floor(t),f=t-i
@@ -131,6 +131,7 @@ export class Feel {
   }
   // 救援：主城發出光柱，光浪掃過整個己方半場。
   burst(put,glow,x,z,t,fade,light,accent){
+    const M=this.view.sim.map
     const r=4+46*t,n=144,power=Math.min(1,fade*1.7),soft=this.reduced?.4:1
     glow?.put(true,light,x,.3,z,r,.27*power*soft)
     glow?.put(true,accent,x,.28,z,r*.84,.1*power*soft)

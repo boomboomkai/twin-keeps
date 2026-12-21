@@ -2,7 +2,7 @@ import {Sim,DT} from './sim.js'
 import {AI} from './ai.js'
 import {View} from './view.js'
 import {UI} from './ui.js'
-import {MAP,RULES} from './data.js'
+import {RULES} from './data.js'
 import {Music,battleTrack} from './music.js'
 import {Sound} from './sound.js'
 import {showStudioSplash,studioAudio} from './splash.js'
@@ -23,6 +23,7 @@ let bots=[], accumulator=0, round=0, danger=false
 function start(blue,red,level,teach=false,mode=null){
   ui.difficulty=level
   sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0],mode)
+  view.setMap(sim.map)
   bots=(auto?[0,1]:[1]).filter(side=>!side||!mode?.waves).map(side=>new AI(sim,side,level))
   round=0
   ui.showGame(teach)
@@ -62,7 +63,7 @@ function frame(now){
       danger=false
       sound.horn()
       accumulator=0
-      view.jump(-MAP.castleX)
+      view.jump(-sim.map.castleX)
     }
     const playing=!ui.paused && sim.winner===null
     const real=playing||sim.winner!==null&&!ui.paused?dt:0

@@ -1,8 +1,9 @@
 import {Screens} from './screens.js'
+import {MAPS} from './maps.js'
 import {allowed} from './modes.js'
 import {loadRecords} from './records.js'
 import {Tutorial} from './tutorial.js'
-import {RACES, BUILDINGS as B, UNITS as U, RULES as R, MAP as M, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
+import {RACES, BUILDINGS as B, UNITS as U, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
 
 const $ = id => document.getElementById(id)
 const write = (node, value) => { if (node.textContent !== String(value)) node.textContent = value }
@@ -57,12 +58,12 @@ export class UI {
     $('teach').hidden=this.tutorial.flags.get('auto')==='1'
 
     $('undo').onclick=()=>this.clear()
-    const choices = ['kingdom','undead','普通','關']
+    const choices = ['kingdom','undead','普通','關','plain']
     const races = Object.keys(RACES)
-    ;[races,races,['簡單','普通','困難'],['關','開']].forEach((keys,i) => {
+    ;[races,races,['簡單','普通','困難']].forEach((keys,i) => {
       const row = document.createElement('div')
       row.className='row'
-      row.innerHTML='<label>'+['我方','敵方','難度','戰場事件'][i]+'</label>'
+      row.innerHTML='<label>'+['我方','敵方','難度'][i]+'</label>'
       for (const key of keys) {
         const button=document.createElement('button')
         button.textContent=RACES[key]?.name || key
@@ -76,13 +77,34 @@ export class UI {
       }
       $('options').append(row)
     })
+    const settings=document.createElement('div')
+    settings.className='row settings'
+    for(const i of [4,3]){
+      const b=document.createElement('button')
+      const items=i===4?MAPS:[{id:'關',name:'關'},{id:'開',name:'開'}]
+      let index=0
+      const show=()=>{
+        const item=items[index]
+        choices[i]=item.id
+        b.textContent=(i===4?'地圖：':'事件：')+item.name
+        if(item.description)b.title=item.description
+      }
+      b.onclick=()=>{
+        this.pending=null
+        index=(index+1)%items.length
+        show()
+      }
+      show()
+      settings.append(b)
+    }
+    $('options').append(settings)
     this.records=loadRecords()
     this.screens=new Screens(this,choices)
     $('teach').onclick=()=>this.screens.play('battle',{teach:true})
     $('start').onclick=()=>this.screens.play(this.screens.kind)
     $('speed').onclick=()=>{this.speed=this.speed%3+1}
     $('pause').onclick=()=>{this.paused=!this.paused}
-    $('home').onclick=()=>view.jump(-M.castleX)
+    $('home').onclick=()=>view.jump(-sim.map.castleX)
     $('front').onclick=()=>{
       const xs=sim.units.filter(u=>!u.side).map(u=>u.x)
       view.jump(xs.length ? Math.max(...xs) : 0)
@@ -94,6 +116,7 @@ export class UI {
     window.addEventListener('keydown',e=>{if(e.key==='Escape')this.clear()})
     $('mini').onclick=e=>{
       const box=$('mini').getBoundingClientRect()
+      const M=sim.map
       if(view.tall)return view.jump((1-2*(e.clientY-box.top)/box.height)*M.halfW,(2*(e.clientX-box.left)/box.width-1)*M.halfH)
       view.jump(((e.clientX-box.left)/box.width*2-1)*M.halfW,((e.clientY-box.top)/box.height*2-1)*M.halfH)
     }
@@ -112,8 +135,8 @@ export class UI {
     }
     $('again').onclick=()=>{
       $('result').close()
-      if(sim.mode?.kind||sim.wins.includes(sim.winsNeeded)) this.screens.play(sim.mode?.kind||'battle',{race:sim.races[0],level:sim.mode?.level,events:!!sim.mode?.eventsInterval})
-      else {sim.nextRound(); view.jump(-M.castleX); this.showGame()}
+      if(sim.mode?.kind||sim.wins.includes(sim.winsNeeded)) this.screens.play(sim.mode?.kind||'battle',{race:sim.races[0],level:sim.mode?.level,map:sim.map.id,events:!!sim.mode?.eventsInterval})
+      else {sim.nextRound(); view.jump(-sim.map.castleX); this.showGame()}
     }
   }
   begin(...args) {
@@ -236,8 +259,9 @@ export class UI {
       v.tiles=null
       v.marker=null
       if(t==='slots'){
-        v.tiles=this.sim.slots.filter(a=>!a.side&&!a.building&&a.z===-3).slice(0,2)
-        if(v.tiles.length<2)v.tiles=this.sim.slots.filter(a=>!a.side&&!a.building&&Math.abs(a.z)===3).slice(0,2)
+        const inner=Math.min(...this.sim.map.rows.map(Math.abs))
+        v.tiles=this.sim.slots.filter(a=>!a.side&&!a.building&&a.z===-inner).slice(0,2)
+        if(v.tiles.length<2)v.tiles=this.sim.slots.filter(a=>!a.side&&!a.building&&Math.abs(a.z)===inner).slice(0,2)
         v.marker=v.tiles[0]
       }else if(t&&typeof t==='object')v.marker=t
       const a=v.marker
@@ -360,7 +384,7 @@ export class UI {
   }
   minimap(){
     const c=$('mini').getContext('2d'),s=this.sim
-    const tall=this.view.tall
+    const tall=this.view.tall,M=s.map
     c.setTransform(204/M.halfW,0,0,102/M.halfH,204,102)
     c.fillStyle='#496643'
     c.fillRect(-M.halfW,-M.halfH,2*M.halfW,2*M.halfH)
@@ -381,10 +405,18 @@ export class UI {
       else c.rect(e.x-r,e.z-r,2*r,2*r)
       c.fill();c.stroke()
     }
+    if(s.mine){
+      c.fillStyle=['#45daff','#ff533e'][s.mine.owner]??'#bfc2c8'
+      c.beginPath();c.arc(0,0,3,0,2*Math.PI);c.fill()
+      c.strokeStyle='#412615';c.lineWidth=.65;c.stroke()
+      c.fillStyle='#ffd22a';c.fillRect(-1.5,-1.5,3,3)
+    }
     if(s.special?.active?.id==='chest'){
+      c.save();c.translate(0,M.features.chestZ)
       c.fillStyle='#56250d';c.fillRect(-3.5,-3,7,6)
       c.fillStyle='#ffce39';c.fillRect(-3,-2.5,6,5)
       c.fillStyle='#9e4c1c';c.fillRect(-3,-.5,6,1)
+      c.restore()
     }
     c.strokeStyle=tall?'#fff':'#fff2ba'
     c.lineWidth=tall?1.1:.6

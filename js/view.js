@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js'
-import { MAP as M, UNITS, BUILDINGS } from './data.js'
+import { UNITS, BUILDINGS } from './data.js'
 import { DT } from './sim.js'
 import { Troops, DEATH_TIME } from './troops.js'
 import { Houses, FALL_TIME } from './houses.js'
@@ -60,7 +60,7 @@ class Parts {
   }
 }
 
-function terrain(scene) {
+function terrain(scene,M) {
   const parts=new Parts(scene,true), put=parts.put.bind(parts)
   let seed=252
   const rand=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296
@@ -109,7 +109,7 @@ function terrain(scene) {
     for(const sign of [-1,1]){
       g.strokeStyle='#fff2ba8c'
       g.lineWidth=.13
-      for(let i=6;i<33;i+=6){
+      for(let i=6;i<M.convergeX;i+=6){
         g.beginPath()
         g.moveTo(sign*(i+.46),z-.6)
         g.lineTo(sign*i,z)
@@ -151,7 +151,7 @@ function terrain(scene) {
   }
   for(let i=0;i<195;i++){
     const x=(rand()-.5)*90,z=(rand()-.5)*42
-    if(Math.abs(x)<3.2 || Math.abs(x)>12 && Math.abs(z)<18 || Math.abs(Math.abs(z)-7.5)<3.5)continue
+    if(Math.abs(x)<3.2 || Math.abs(x)>12 && Math.abs(z)<18 || M.laneZ.some(lane=>Math.abs(z-lane)<3.5))continue
     for(let k=0;k<3;k++)put('gem',k===2?0xffef9b:0x60973c,x+k*.16,.09,z+rand()*.34,.21,.22,.2)
   }
   const tex=new T.CanvasTexture(c)
@@ -198,7 +198,7 @@ export class View {
     sun.shadow.normalBias=.035
     this.scene.add(sun,new T.HemisphereLight(0xfff9ea,0xead7b7,1.66))
     this.scene.fog=new T.Fog(0xbfe1c2,46,69)
-    terrain(this.scene)
+    this.fields=new Map()
     this.parts=new Parts(this.scene,false)
     this.put=this.parts.put.bind(this.parts)
     this.glow=new Glow(this.scene)
@@ -213,7 +213,7 @@ export class View {
     this.sparks=Array.from({length:240},()=>({life:0}))
     this.cursor=0
     this.keys=new Set()
-    this.x=-M.castleX
+    this.x=-sim.map.castleX
     this.z=0
     this.ray=new T.Raycaster()
     this.plane=new T.Plane(new T.Vector3(0,1,0),0)
@@ -223,21 +223,23 @@ export class View {
       this.h=canvas.clientHeight||innerHeight
       // 手機橫放時畫面矮，鏡頭拉近、也不能拉得太遠，兵才看得清楚。
       const small=Math.min(this.w,this.h)<=500
-      const tall=portrait.matches,fit=27 / (2*Math.tan(T.MathUtils.degToRad(this.camera.fov/2))) * this.h/this.w
+      const wide=this.map.laneZ.length>2
+      const tall=portrait.matches,fit=(wide?34:27) / (2*Math.tan(T.MathUtils.degToRad(this.camera.fov/2))) * this.h/this.w
       if(!tall||!this.tall){
         this.placing=false
         this.restore=null
       }else if(this.restore)this.restore.distance*=fit/this.fit
       this.troops.scale=tall?1.2:1
       document.documentElement.classList.toggle('tall',tall)
+      document.documentElement.classList.toggle('wide',wide&&!tall)
       if(tall)this.distance=this.tall?Math.max(small?12:16,this.distance*fit/this.fit):fit
       if(small!==this.small||tall!==this.tall){
         this.small=small
-        if(!tall)this.distance=small?21:this.touch?27:36
+        if(!tall)this.distance=wide?43:small?21:this.touch?27:36
       }
       this.fit=fit
       this.tall=this.glow.tall=tall
-      this.far=tall?Math.max(120,fit*48/27):small?34:65
+      this.far=tall?Math.max(120,fit*48/27):small?(wide?51:34):65
       this.camera.far=tall?this.far+120:165
       this.distance=Math.min(this.distance,this.far)
       this.renderer.setDrawingBufferSize(this.w,this.h,this.quality.ratio)
@@ -252,20 +254,37 @@ export class View {
     }).observe(canvas)
     portrait.addEventListener('change',this.resize)
     window.addEventListener('resize',this.resize)
-    this.resize()
+    this.setMap(sim.map)
     this.controls(onTap)
   }
 
+  setMap(map){
+    if(this.map===map)return
+    this.troops.map=this.map=map
+    if(this.field)this.scene.remove(this.field)
+    // 雙橋與礦谷共用地面，切換時保留已上傳的橋梁和草地。
+    if(!this.fields.has(map.laneZ)){
+      const field=new T.Group()
+      terrain(field,map)
+      this.fields.set(map.laneZ,field)
+    }
+    this.field=this.fields.get(map.laneZ)
+    this.scene.add(this.field)
+    this.tall=undefined
+    this.small=undefined
+    this.resize()
+  }
   frameBuild(dt) {
-    if(!this.tall)return
+    const wide=this.map.laneZ.length>2
+    if(!this.tall&&!wide)return
     if(this.building!==this.placing){
       this.placing=this.building
       if(this.placing)this.restore??={distance:this.distance,x:this.x,z:this.z}
     }
     const saved=this.restore
     if(!saved||this.touching)return
-    // 最近一排也要涵蓋左右各 17，補足透視縮短的深度。
-    const target=this.placing?{distance:Math.max(saved.distance,this.fit*34/27+5.5),x:-25,z:0}:saved
+    const width=2*Math.max(...this.map.rows.map(Math.abs))+4
+    const target=this.placing&&!this.tall?this.frameWide():this.placing?{distance:Math.max(saved.distance,this.fit*width/(this.map.laneZ.length>2?34:27)+5.5),x:-25,z:0}:saved
     const k=this.feel.reduced?1:1-Math.exp(-14*dt)
     let done=true
     for(const key of ['distance','x','z']){
@@ -278,17 +297,36 @@ export class View {
     else this.place()
     if(done&&!this.placing)this.restore=null
   }
+  // 橫式三岔地圖：六排建地要全部落在上方資訊列與下方卡片之間。
+  frameWide(){
+    const box=q=>document.querySelector(q)?.getBoundingClientRect()
+    const top=box('header')?.bottom||0,bottom=box('#deck')?.top||this.h
+    const key=[this.w,this.h,Math.round(top),Math.round(bottom)].join()
+    if(this.wideKey===key)return this.wideView
+    const tan=Math.tan(T.MathUtils.degToRad(this.camera.fov/2)),edge=Math.max(...this.map.rows.map(Math.abs))+1.6
+    const y=(z,d)=>{const v=z*.74/d,depth=1-z*.673/d;return this.h/2*(1+v/depth/tan)}
+    let distance=30,z=0
+    for(;distance<this.far;distance+=.5){
+      // 先讓最下排貼齊卡片上緣，再看最上排有沒有露出來。
+      for(z=0;z<16&&y(edge-z,distance)>bottom-4;)z+=.25
+      if(z<16&&y(-edge-z,distance)>top+4)break
+    }
+    this.wideKey=key
+    return this.wideView={distance,x:-22,z}
+  }
   focusSheet() {
     this.jump(this.sheet.x-this.distance*.22,this.sheet.z)
   }
-  jump(x,z=0) {
+  // 橫式三岔地圖的鏡頭略往下移，下路才不會躲在卡片後面。
+  jump(x,z=!this.tall&&this.map.laneZ.length>2?5:0) {
     if(this.restore)this.restore.panned=true
     this.x=x
     this.z=z
     this.place()
   }
   place() {
-    const d=this.distance, dx=this.tall?Math.max(0,M.halfW-d*.15):Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(0,M.halfH-d*(this.tall?.34*this.camera.aspect:.35))
+    const M=this.map
+    const d=this.distance, dx=this.tall?Math.max(0,M.halfW-d*.15):Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(!this.tall&&this.restore?16:0,M.halfH-d*(this.tall?.34*this.camera.aspect:.35))
     this.x=clamp(this.x,this.tall&&this.sheet?-M.halfW-d*.22:-dx,dx)
     this.z=clamp(this.z,-dz,dz)
     const x=this.x+Math.sin(this.time*130)*this.shake
@@ -311,7 +349,7 @@ export class View {
   pick(x,y) {
     const p=this.ground(x,y),s=this.sim
     if(this.building){
-      const slot=s.slots.find(t=>!t.side&&!t.building&&Math.max(Math.abs(t.x-p.x),Math.abs(t.z-p.z))<M.slot/2)
+      const slot=s.slots.find(t=>!t.side&&!t.building&&Math.max(Math.abs(t.x-p.x),Math.abs(t.z-p.z))<this.map.slot/2)
       if(slot)return slot
     }
     let found=null, best=Infinity
@@ -433,11 +471,32 @@ export class View {
       a.vy=2+i
     }
   }
+  drawMine({owner,challenger,ticks}){
+    // 直式從左側往敵方看，礦坑轉九十度讓入口朝向玩家。
+    const put=this.put,p=this.tall?(k,c,x,y,z,w,h,d,roll=0,yaw=0)=>put(k,c,-z,y,x,w,h,d,roll,yaw-Math.PI/2):put
+    const team=[0x309aff,0xf34432]
+    p('round',0x625b57,0,.12,0,4.3,.54,4.3)
+    p('gem',0x928981,0,.87,-.35,3.85,2.72,3.1)
+    p('gem',0x686273,-.88,.71,.16,2.34,1.98,2.4)
+    p('box',0x281b20,0,.94,1.12,1.2,1.2,.42)
+    for(const sign of [-1,1]){
+      p('box',wood,sign*.68,1,1.37,.24,1.39,.32,-sign*.11)
+      for(let i=0;i<3;i++)p('gem',i===1?0xffac16:0xffdc43,sign*(1.1+i*.21),.62+i%2*.24,.96-i*.43,.63,.62,.67,i)
+    }
+    p('box',0xbd7334,0,1.66,1.35,1.93,.29,.39)
+    p('round',wood,0,2.58,0,.14,2.7,.14)
+    p('gem',gold,0,3.98,0,.26,.26,.26)
+    p('bar',team[owner]??0xb8b8b8,.59,3.43,.32,1.36,.78,.1,0,-.5)
+    for(let i=0;i<36;i++){
+      const a=i*Math.PI/18
+      p('bar',i<ticks*.6?team[challenger]:0x514739,2.24*Math.sin(a),.34,2.24*Math.cos(a),.35,.08,.17,0,a)
+    }
+  }
   guide(){
     const p=this.put,t=this.feel.reduced?0:this.time
     const wave=Math.sin(t*6)
     for(const tile of this.tiles){
-      const {x,z}=tile,r=M.slot-.42+.19*wave
+      const {x,z}=tile,r=this.map.slot-.42+.19*wave
       p('bar',0xffbf24,x,.14,z,2.98,.04,2.98)
       p('bar',0xecff80,x,.18,z,r,.05,r)
       p('bar',0x368942,x,.22,z,1,.04,.23)
@@ -455,7 +514,7 @@ export class View {
       if(forward||right)this.jump(this.x+speed*forward,this.z+speed*right)
       else this.place()
     }
-    else this.jump(this.x+speed*right,this.z+speed*down)
+    else if(right||down)this.jump(this.x+speed*right,this.z+speed*down)
     this.shake=Math.max(0,this.shake-dt*1.1)
     this.parts.reset()
     this.glow.reset()
@@ -468,8 +527,8 @@ export class View {
     }
     if(this.building)for(const {x,z,side,building} of s.slots){
       if(side||building)continue
-      p('bar',0x266944,x,.047,z,M.slot-.11,.047,M.slot-.11)
-      p('bar',0x75d477,x,.079,z,M.slot-.32,.05,M.slot-.32)
+      p('bar',0x266944,x,.047,z,this.map.slot-.11,.047,this.map.slot-.11)
+      p('bar',0x75d477,x,.079,z,this.map.slot-.32,.05,this.map.slot-.32)
       p('bar',0xe6ffb4,x,.118,z,.96,.036,.19)
       p('bar',0xe6ffb4,x,.118,z,.19,.036,.96)
     }
@@ -503,14 +562,16 @@ export class View {
       const r=Math.max(.02,a.life*.58)
       p('bar',a.life>.18?0xfff9de:0xffa026,a.x,a.y,a.z,r,r,r,this.time*8)
     }
+    if(s.mine)this.drawMine(s.mine)
     if(s.special?.active?.id==='chest'){
-      this.glow.put(true,0xffcb45,0,.23,0,2.5,.9)
-      p('bar',0x743613,0,.7,0,2.2,1.15,1.55)
-      p('bar',0xb76024,0,1.42,0,2.2,.44,1.55)
-      p('bar',0xffba32,0,1.13,0,2.26,.15,1.61)
-      for(const x of [-.78,.78])p('bar',0xffc235,x,.94,0,.19,1.52,1.63)
-      p('bar',0xffe777,0,1.08,.83,.44,.5,.16)
-      p('gem',0xffe577,0,2.5,0,.43,.66,.43)
+      const z=s.map.features.chestZ
+      this.glow.put(true,0xffcb45,0,.23,z,2.5,.9)
+      p('bar',0x743613,0,.7,z,2.2,1.15,1.55)
+      p('bar',0xb76024,0,1.42,z,2.2,.44,1.55)
+      p('bar',0xffba32,0,1.13,z,2.26,.15,1.61)
+      for(const x of [-.78,.78])p('bar',0xffc235,x,.94,z,.19,1.52,1.63)
+      p('bar',0xffe777,0,1.08,z+.83,.44,.5,.16)
+      p('gem',0xffe577,0,2.5,z,.43,.66,.43)
     }
     for(const u of s.units)if(u.boss)this.glow.put(true,0xff5028,u.x,.2,u.z,1.55,1)
     if(this.tiles)this.guide()

@@ -1,10 +1,10 @@
-import {RACES,BUILDINGS as B,MAP as M} from './data.js'
+import {RACES,BUILDINGS as B} from './data.js'
 
 const key='twin-keeps-tutorial'
 const camp=k=>B[k]?.kind==='barracks'
 const own=b=>!b.side&&b.hp>0&&camp(b.type)
 const ready=b=>own(b)&&!b.remaining&&B[b.type].upg
-const near=u=>u.side&&u.hp>0&&u.x<-M.halfW/3
+const near=(u,M)=>u.side&&u.hp>0&&u.x<-M.halfW/3
 const roots={}
 for(const race of Object.values(RACES))for(const key of race.build)
   for(let k=key;k;k=B[k].upg?.[0])roots[k]=key
@@ -16,7 +16,7 @@ export class Tutorial {
   start(force=false){
     const f=this.flags,mode=f.get('tutorial')
     this.end(false)
-    if(this.sim.round!==1||f.get('auto')==='1')return
+    if(this.sim.mode?.eventsInterval||this.sim.map.id!=='plain'||this.sim.round!==1||f.get('auto')==='1')return
     if(!force&&mode!=='1'){
       if(mode==='0'||f.get('debug')==='1'||this.done)return
       try{if(this.storage().getItem(key)==='done')return}catch{}
@@ -76,7 +76,7 @@ export class Tutorial {
         return this.show('點這張卡片：'+B[card].name,card)
       }
     }
-    if(!this.warned&&!s.used[0]&&s.units.some(near)){
+    if(!this.warned&&!s.used[0]&&s.units.some(u=>near(u,s.map))){
       this.resume=this.n
       this.saved=this.age
       this.go(6)

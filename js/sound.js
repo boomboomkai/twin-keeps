@@ -84,7 +84,7 @@ export class Sound {
     for(const {type,entity:e,side} of events){
       if(type==='wave')this.play('wave_horn')
       else if(type==='boss')this.play('boss_roar')
-      else if(type==='chestTaken')this.play('chest_open')
+      else if(type==='chestTaken'||(type==='mineTaken'&&!e.side))this.play('chest_open')
       else if(type==='eventStart'&&e.id!=='chest')this.play(e.sound)
       else if(type==='attack')this.play(ATTACK[e.type],e)
       else if(type==='blast')this.play('explosion',e)
