@@ -223,7 +223,12 @@ export class View {
       this.h=canvas.clientHeight||innerHeight
       // 手機橫放時畫面矮，鏡頭拉近、也不能拉得太遠，兵才看得清楚。
       const small=Math.min(this.w,this.h)<=500
-      const tall=portrait.matches,fit=Math.min(112,48*this.h/this.w)
+      const tall=portrait.matches,fit=27 / (2*Math.tan(T.MathUtils.degToRad(this.camera.fov/2))) * this.h/this.w
+      if(!tall||!this.tall){
+        this.placing=false
+        this.restore=null
+      }else if(this.restore)this.restore.distance*=fit/this.fit
+      this.troops.scale=tall?1.2:1
       document.documentElement.classList.toggle('tall',tall)
       if(tall)this.distance=this.tall?Math.max(small?12:16,this.distance*fit/this.fit):fit
       if(small!==this.small||tall!==this.tall){
@@ -232,8 +237,8 @@ export class View {
       }
       this.fit=fit
       this.tall=this.glow.tall=tall
-      this.far=tall?Math.min(120,fit*1.25):small?34:65
-      this.camera.far=tall?240:165
+      this.far=tall?Math.max(120,fit*48/27):small?34:65
+      this.camera.far=tall?this.far+120:165
       this.distance=Math.min(this.distance,this.far)
       this.renderer.setDrawingBufferSize(this.w,this.h,this.quality.ratio)
       this.camera.aspect=this.w/this.h
@@ -251,17 +256,40 @@ export class View {
     this.controls(onTap)
   }
 
+  frameBuild(dt) {
+    if(!this.tall)return
+    if(this.building!==this.placing){
+      this.placing=this.building
+      if(this.placing)this.restore??={distance:this.distance,x:this.x,z:this.z}
+    }
+    const saved=this.restore
+    if(!saved||this.touching)return
+    // 最近一排也要涵蓋左右各 17，補足透視縮短的深度。
+    const target=this.placing?{distance:Math.max(saved.distance,this.fit*34/27+5.5),x:-25,z:0}:saved
+    const k=this.feel.reduced?1:1-Math.exp(-14*dt)
+    let done=true
+    for(const key of ['distance','x','z']){
+      if((this.sheet||saved.panned)&&key!=='distance')continue
+      this[key]+=(target[key]-this[key])*k
+      if(Math.abs(target[key]-this[key])<.01)this[key]=target[key]
+      else done=false
+    }
+    if(this.sheet)this.focusSheet()
+    else this.place()
+    if(done&&!this.placing)this.restore=null
+  }
   focusSheet() {
-    this.jump(this.sheet.x-this.distance*.09,this.sheet.z)
+    this.jump(this.sheet.x-this.distance*.22,this.sheet.z)
   }
   jump(x,z=0) {
+    if(this.restore)this.restore.panned=true
     this.x=x
     this.z=z
     this.place()
   }
   place() {
-    const d=this.distance, dx=this.tall?M.halfW-d*.205:Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(0,M.halfH-d*(this.tall?.34*this.camera.aspect:.35))
-    this.x=clamp(this.x,this.tall&&this.sheet?-M.halfW:-dx,dx)
+    const d=this.distance, dx=this.tall?Math.max(0,M.halfW-d*.15):Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(0,M.halfH-d*(this.tall?.34*this.camera.aspect:.35))
+    this.x=clamp(this.x,this.tall&&this.sheet?-M.halfW-d*.22:-dx,dx)
     this.z=clamp(this.z,-dz,dz)
     const x=this.x+Math.sin(this.time*130)*this.shake
     if(this.tall)this.camera.position.set(x-d*.673,d*.74,this.z)
@@ -302,7 +330,12 @@ export class View {
     const c=this.canvas, pointers=new Map()
     let dragged=false
     const gap=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
-    const zoom=factor=>{this.distance=clamp(this.distance*factor,this.small?12:16,this.far);this.place()}
+    const zoom=factor=>{
+      this.restore=null
+      this.placing=this.building
+      this.distance=clamp(this.distance*factor,this.small?12:16,this.far)
+      this.place()
+    }
     c.style.touchAction='none'
     c.addEventListener('wheel',e=>{
       e.preventDefault()
@@ -310,6 +343,7 @@ export class View {
     },{passive:false})
     c.addEventListener('pointerdown',e=>{
       if(e.button!==0)return
+      this.touching=true
       c.setPointerCapture(e.pointerId)
       pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY})
       dragged=pointers.size>1
@@ -332,9 +366,10 @@ export class View {
     })
     c.addEventListener('pointerup',e=>{
       if(!pointers.delete(e.pointerId))return
+      this.touching=pointers.size>0
       if(!dragged)onTap(this.pick(e.clientX,e.clientY))
     })
-    c.addEventListener('lostpointercapture',e=>pointers.delete(e.pointerId))
+    c.addEventListener('lostpointercapture',e=>{pointers.delete(e.pointerId);this.touching=pointers.size>0})
     window.addEventListener('keydown',e=>this.keys.add(e.code))
     window.addEventListener('keyup',e=>this.keys.delete(e.code))
     window.addEventListener('blur',()=>this.keys.clear())
@@ -367,8 +402,9 @@ export class View {
     const fx=this.fx.get(e),dead=deadFor>=0
     const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!this.feel.reduced&&!dead&&fx?.flash>this.time,deadFor)
     if(dead)return
-    this.put('round',0x8f874d,x,.027+floor,z,.95,.036,.85)
-    if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15)
+    const scale=this.troops.scale
+    this.put('round',0x8f874d,x,.027+floor,z,.95*scale,.036,.85*scale)
+    if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15*scale)
   }
   effect({type,entity:e,target,side}) {
     if(type==='income')this.paid[side]=this.sim.time
@@ -413,7 +449,11 @@ export class View {
     const key=k=>Number(this.keys.has(k)),speed=real*this.distance*.79
     const right=key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft')
     const down=key('ArrowDown')-key('ArrowUp')
-    if(this.tall)this.jump(this.x+speed*(key('KeyW')-key('KeyS')-down),this.z+speed*right)
+    if(this.tall){
+      const forward=key('KeyW')-key('KeyS')-down
+      if(forward||right)this.jump(this.x+speed*forward,this.z+speed*right)
+      else this.place()
+    }
     else this.jump(this.x+speed*right,this.z+speed*down)
     this.shake=Math.max(0,this.shake-dt*1.1)
     this.parts.reset()

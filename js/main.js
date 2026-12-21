@@ -38,7 +38,7 @@ if(flags.get('debug')==='1'){
   meter.style.cssText='position:fixed;left:8px;top:21%;background:#20150cba;color:white;padding:4px;font-size:12px;pointer-events:none;z-index:10'
   document.body.append(meter)
 }
-if(auto)start('kingdom','undead','普通')
+if(auto)ui.begin('kingdom','undead','普通')
 // 依戰況選曲：任一座主城剩三成血就換成緊張的曲子，直到這一局結束。
 function score(){
   if(ui.menu)return 'menu'
@@ -67,6 +67,7 @@ function frame(now){
     const elapsed=view.feel.advance(real)
     const ratio=view.quality.frame(ms,playing&&!document.hidden)
     if(ratio)view.renderer.setDrawingBufferSize(view.w,view.h,ratio)
+    view.frameBuild(dt)
     ui.guide(playing?dt:0)
     if(playing&&!ui.tutorial.out.hold)accumulator+=elapsed*ui.speed
     while(accumulator>=DT && sim.winner===null){

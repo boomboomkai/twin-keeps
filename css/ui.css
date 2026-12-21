@@ -233,8 +233,8 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
  .rules{line-height:1.15}
 }
 @media(prefers-reduced-motion:reduce){#hud>#guide{animation:none}}
-/* 直向：上方戰況、下方橫滑牌組，中間保留給戰場。 */
-:root.tall{--top:100px;--bottom:clamp(100px,14vh,128px);--card:20px;--scale:14px}
+/* 直向：上方戰況、下方兩排牌組，中間保留給戰場。 */
+:root.tall{--top:100px;--bottom:clamp(176px,26vh,236px);--card:20px;--scale:14px}
 .tall #title{padding:calc(var(--safe-top) + 46px) var(--safe-right) calc(var(--safe-bottom) + 58px) var(--safe-left);overflow:auto;touch-action:pan-y}
 .tall .menuBody{width:min(100%,490px);padding:0;grid-template-columns:100%}
 .tall .crest{width:min(100%,52vh)}
@@ -247,33 +247,40 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 .tall #teach{bottom:calc(var(--safe-bottom) + 5px);right:calc(var(--safe-right) + 6px);font-size:14px}
 .tall dialog{width:min(94vw,440px);--fr:32px;padding:8px}
 .tall dialog h2{font-size:2em}
-.tall header{top:0;--fr:18px;display:grid;grid-template-columns:1fr 1fr 64px 64px;grid-template-rows:44px 34px;gap:2px 4px;padding:0 5px}
-.tall .cash{grid-area:1/1;min-width:0}
-.tall .clock{grid-area:1/2}
+.tall header{top:0;--fr:18px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:44px 34px;gap:2px 4px;padding:0 5px}
+.tall .cash{grid-area:1/1/2/3;min-width:0}
+.tall .clock{grid-area:1/3/2/5}
 .tall .cash,.tall .clock,.tall .keep{grid-template-columns:1fr;justify-items:center}
 .tall header .i{display:none}
 .tall header button{min-width:44px;padding:0;--v:6px}
 .tall header strong{font-size:16px}
-.tall .keep{grid-area:2/1/3/3;font-size:13px}
-.tall .keep.red{grid-area:2/3/3/5}
+.tall .keep{grid-area:2/1/3/4;font-size:13px}
+.tall .keep.red{grid-area:2/4/3/7}
 .tall .hp{width:100%;height:16px}
-.tall #deck{width:100%;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;padding:8px 5px 0;scrollbar-width:none;overscroll-behavior-x:contain}
-.tall #deck button{flex:0 0 clamp(84px,23vw,116px);touch-action:pan-x}
-.tall #deck button.guided{scroll-margin-inline:6px}
+.tall #deck{width:100%;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(4,minmax(0,1fr));padding:3px 5px 0;gap:4px}
+.tall #deck button.active{transform:translateY(-3px)}
 .tall #deck small{display:none}
 .tall #deck b{font-size:13px}
 .tall #deck strong{font-size:15px!important;margin-right:6px}
-.tall #deck img{padding:8px 5px 10px}
+.tall #deck img{padding:8px 5px 12px}
 .tall #map{--fr:16px;top:calc(var(--top) + 3px);bottom:auto;left:4px;width:72px;height:126px;padding:0;display:grid;place-items:center;grid-template:100%/100%}
 .tall #mini{width:104px;height:52px;transform:rotate(-90deg);margin:0;box-shadow:none}
-.tall #map .row{position:absolute;left:64px;top:-8px}
+.tall #map .row{position:absolute;left:64px;top:0}
 .tall #map button{--v:6px;min-width:62px}
 .tall #map button .i{display:none}
 .tall #hud>.sound{top:calc(var(--top) + 4px)}
 .tall #rescue{--v:8px;min-height:44px;font-size:14px;right:5px}
 .tall #coach,.tall #placement{top:calc(var(--top) + 3px);bottom:auto;left:1%;transform:none;width:98%;--fr:16px;font-size:14px;padding:2px 4px;justify-content:space-between;z-index:3}
 .tall #coach button,.tall #placement button{--v:6px;min-width:56px;padding:0;font-size:14px}
-.tall #hud:has(#coach:not([hidden]),#placement:not([hidden])) :is(#map,.sound){visibility:hidden}
+.tall #hud:has(#coach:not([hidden])) :is(#map,.sound),.tall #hud:has(#placement:not([hidden]))>.sound{visibility:hidden}
+.tall #hud:has(#tip:not([hidden])) #map{visibility:hidden}
+.tall #placement{left:80px;width:calc(100% - 84px)}
+.tall #hud:has(#placement:not([hidden])) #map .row{top:68px}
+.tall #hud>#guide.up{transform:translate(-50%,2px) rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){
+ .tall #hud>#guide.up{animation-name:pointUp}
+ @keyframes pointUp{to{transform:translate(-50%,8px) rotate(180deg)}}
+}
 .tall #hud>#guide{width:38px}
 .tall aside{--fr:20px;width:min(98%,480px);padding:4px 8px;font-size:13px}
 .tall #info{top:auto;bottom:calc(var(--bottom) + 5px);max-height:27vh;right:50%;transform:translateX(50%)}

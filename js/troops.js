@@ -41,7 +41,6 @@ class Squad {
     const look=this.look=LOOKS[kind]
     this.actor=buildCharacter(kind,look.variant,side?'red':'blue')
     this.actor.group.rotation.y=side?-Math.PI/2:Math.PI/2
-    this.actor.group.scale.setScalar(look.scale)
     this.parts=[]
     this.count=0
     const lit=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
@@ -92,11 +91,12 @@ export class Troops {
   constructor(scene,shadows){
     this.scene=scene
     this.shadows=shadows
+    this.scale=1
     this.squads=new Map()
     this.plain=new T.Color(1,1,1)
     this.flash=new T.Color(5,4.6,4)
   }
-  top(kind){return LOOKS[kind].top*LOOKS[kind].scale+(LOOKS[kind].fly||0)}
+  top(kind){return LOOKS[kind].top*LOOKS[kind].scale*this.scale+(LOOKS[kind].fly||0)}
   reset(){for(const q of this.squads.values()){q.count=0;for(const p of q.parts)p.n=0}}
   upload(){for(const q of this.squads.values())q.upload()}
   // now 是戰場時間（含兩步之間的補間）；deadFor 是倒下後經過的秒數。
@@ -105,13 +105,14 @@ export class Troops {
     let squad=this.squads.get(key)
     if(!squad)this.squads.set(key,squad=new Squad(this.scene,e.type,e.side,this.shadows))
     const look=squad.look,cd=UNITS[e.type].cd
+    squad.actor.group.scale.setScalar(look.scale*this.scale)
     const x=e.px+(e.x-e.px)*alpha+(look.back||0)*(e.side?1:-1),z=e.pz+(e.z-e.pz)*alpha
     let clip='idle',t=now+e.id*.37
     const floor=deck(x,z)
     let y=floor+(look.fly||0)*(deadFor<0?1:1-T.MathUtils.smoothstep(deadFor,0,.5)**2)
     if(deadFor>=0){
       clip='death';t=deadFor
-      if(!AIR.has(e.type))y-=(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
+      if(!AIR.has(e.type))y-=this.scale*(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
     }else{
       const step=Math.hypot(e.x-e.px,e.z-e.pz)
       const since=now-(fx?.hitAt??-9),left=Math.max(0,e.timer-alpha*DT)

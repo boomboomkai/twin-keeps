@@ -6,7 +6,8 @@ const write = (node, value) => { if (node.textContent !== String(value)) node.te
 const money = n => Number(n.toFixed(2))
 const pct = n => Math.round(n * 100) + '%'
 const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
-const face = (type,side) => `<img src="ui/b/${type==='chest'&&side.race==='undead'?'chest_u':type}_${side.team?'red':'blue'}.webp" alt="" draggable="false">`
+const art = (type,side) => `ui/b/${type==='chest'&&side.race==='undead'?'chest_u':type}_${side.team?'red':'blue'}.webp`
+const face = (type,side) => `<img src="${art(type,side)}" alt="" draggable="false">`
 function counter(atk) {
   const group = sign => Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => armor[key]+'×'+v).join('、') || '無'
   return `<div class="good">剋制　${group(1)}</div><div class="weak">弱勢　${group(-1)}</div>`
@@ -39,10 +40,19 @@ function details(key,race) {
 export class UI {
   constructor(sim, view, start) {
     Object.assign(this, {sim, view, start, menu:true, paused:false, speed:1, buildKey:null})
+    this.cards=new Map()
+    for(const [race,{build}] of Object.entries(RACES)){
+      this.cards.set(race,build.map(key=>{
+        const img=new Image()
+        const ready=new Promise(resolve=>{img.onload=img.onerror=()=>resolve()})
+        img.src=art(key,{race})
+        return {img,ready}
+      }))
+    }
     this.tutorial=new Tutorial(sim,new URLSearchParams(location.search))
     this.studs=Array.from({length:7},()=>$('studs').appendChild(document.createElement('i')))
     $('teach').hidden=this.tutorial.flags.get('auto')==='1'
-    $('teach').onclick=()=>start(...choices,true)
+    $('teach').onclick=()=>this.begin(...choices,true)
     $('undo').onclick=()=>this.clear()
     const choices = ['kingdom','undead','普通']
     const races = Object.keys(RACES)
@@ -55,6 +65,7 @@ export class UI {
         button.textContent=RACES[key]?.name || key
         button.setAttribute('aria-pressed',choices[i]===key)
         button.onclick=()=>{
+          if(choices[i]!==key)this.pending=null
           choices[i]=key
           for (const child of row.querySelectorAll('button')) child.setAttribute('aria-pressed',child===button)
         }
@@ -62,7 +73,7 @@ export class UI {
       }
       $('options').append(row)
     })
-    $('start').onclick=()=>start(...choices)
+    $('start').onclick=()=>this.begin(...choices)
     $('speed').onclick=()=>{this.speed=this.speed%3+1}
     $('pause').onclick=()=>{this.paused=!this.paused}
     $('home').onclick=()=>view.jump(-M.castleX)
@@ -82,6 +93,7 @@ export class UI {
     }
     $('result').oncancel=e=>e.preventDefault()
     $('back').onclick=()=>{
+      this.pending=null
       $('result').close()
       this.menu=true
       this.guide(0)
@@ -90,9 +102,25 @@ export class UI {
     }
     $('again').onclick=()=>{
       $('result').close()
-      if(sim.wins.some(w=>w>=R.winsNeeded)) start(...choices)
+      if(sim.wins.some(w=>w>=R.winsNeeded)) this.begin(...choices)
       else {sim.nextRound(); view.jump(-M.castleX); this.showGame()}
     }
+  }
+  begin(...args) {
+    const cards=this.cards.get(args[0])
+    if(cards.every(({img})=>img.complete)){
+      this.pending=null
+      return this.start(...args)
+    }
+    if(this.pending?.length===args.length&&args.every((a,i)=>a===this.pending[i]))return
+    this.pending=args
+    const finish=()=>{
+      if(this.pending!==args)return
+      this.pending=null
+      this.start(...args)
+    }
+    const timer=setTimeout(finish,2500)
+    Promise.all(cards.map(c=>c.ready)).then(()=>{clearTimeout(timer);finish()})
   }
   clear() {
     this.tutorial.debugStep=0
@@ -173,16 +201,13 @@ export class UI {
       this.point=node
       this.measure=0
     }
-    const deckTarget=v.tall&&node?.parentNode===$('deck')
-    if(node&&(deckTarget||now>=this.measure||this.width!==v.w||this.height!==v.h)){
-      if(deckTarget&&(!this.measure||this.width!==v.w||this.height!==v.h))
-        node.scrollIntoView({block:'nearest',inline:'nearest'})
+    if(node&&(now>=this.measure||this.width!==v.w||this.height!==v.h)){
       this.measure=now+200
       const r=node.getBoundingClientRect()
-      // 升級按鈕在面板裡，箭頭從左邊指，不蓋住說明。
+      // 升級箭頭直向從下方指，橫向從左側指。
       const side=t==='upgrade'&&!v.tall
       arrow.style.left=(side?$('info').getBoundingClientRect().left:r.left+r.width/2)+'px'
-      arrow.style.top=(side?r.top+r.height/2:r.top)+'px'
+      arrow.style.top=(side?r.top+r.height/2:t==='upgrade'?r.bottom:r.top)+'px'
     }
     // 士兵走上路後，避開上方資訊列。
     if(step===3&&t&&now>=(this.trackAt||0)){
@@ -203,7 +228,7 @@ export class UI {
         v.marker=v.tiles[0]
       }else if(t&&typeof t==='object')v.marker=t
       const a=v.marker
-      if(a){
+      if(a&&!(v.tall&&v.tiles)){
         const p=v.project(a.x,a.z)
         if(t==='slots'||a.slot&&p.x<v.w*.58||p.x<v.w*.2||p.x>v.w*.85||p.y<v.h*.45||p.y>v.h*.64)
           v.tall?v.jump(a.x,a.z):v.jump(a.x-v.distance*.19,a.z-v.distance*.065)
@@ -212,16 +237,13 @@ export class UI {
     // 目標在戰場上時，箭頭每格跟著走；超出畫面就不畫。
     const m=v.marker
     let show=!!node
-    if(deckTarget){
-      const x=parseFloat(arrow.style.left)
-      show=x>=0&&x<=v.w
-    }
     if(m&&!node){
-      const p=v.project(m.x,m.z,v.tiles?.3:m.slot?3.4:m.air?3.6:1.7)
+      const p=v.project(m.x,m.z,v.tiles?.3:m.slot?3.4:(m.air?3.6:1.7)*v.troops.scale)
       show=p.x>0&&p.x<v.w&&p.y>0&&p.y<v.h
       arrow.style.left=p.x+'px'
       arrow.style.top=p.y+'px'
     }
+    arrow.classList.toggle('up',t==='upgrade'&&v.tall)
     arrow.classList.toggle('side',t==='upgrade'&&!v.tall)
     arrow.toggleAttribute('hidden',!show)
   }
@@ -321,28 +343,29 @@ export class UI {
   }
   minimap(){
     const c=$('mini').getContext('2d'),s=this.sim
+    const tall=this.view.tall
     c.setTransform(204/M.halfW,0,0,102/M.halfH,204,102)
     c.fillStyle='#496643'
     c.fillRect(-M.halfW,-M.halfH,2*M.halfW,2*M.halfH)
     c.fillStyle='#49899a'
     c.fillRect(-2,-M.halfH,4,M.halfH*2)
-    c.strokeStyle='#ba9764'
-    c.lineWidth=2*M.laneHalfWidth
+    c.strokeStyle=tall?'#ffe3a1':'#ba9764'
+    c.lineWidth=(tall?2.3:2)*M.laneHalfWidth
     for(const z of M.laneZ){
       c.beginPath()
       c.moveTo(-M.castleX,0);c.lineTo(-M.convergeX,z);c.lineTo(M.convergeX,z);c.lineTo(M.castleX,0);c.stroke()
     }
-    for(const [group,r] of [[s.buildings,1.35],[s.units,.82],[s.castles,2.7]])for(const e of group){
-      c.fillStyle=e.side?'#ff7359':'#69caff'
+    for(const [group,r] of [[s.buildings,1.35],[s.units,tall?1.32:.82],[s.castles,tall?3.4:2.7]])for(const e of group){
+      c.fillStyle=tall?(e.side?'#ff533e':'#45daff'):e.side?'#ff7359':'#69caff'
       c.strokeStyle='#282630'
-      c.lineWidth=.42
+      c.lineWidth=tall?.68:.42
       c.beginPath()
       if(group===s.units)c.arc(e.x,e.z,r,0,Math.PI*2)
       else c.rect(e.x-r,e.z-r,2*r,2*r)
       c.fill();c.stroke()
     }
-    c.strokeStyle='#fff2ba'
-    c.lineWidth=.6
+    c.strokeStyle=tall?'#fff':'#fff2ba'
+    c.lineWidth=tall?1.1:.6
     const w=this.view.distance*.768*this.view.camera.aspect, h=this.view.distance*.94
     if(this.view.tall)return c.strokeRect(this.view.x-h/2,this.view.z-w/2,h,w)
     c.strokeRect(this.view.x-w/2,this.view.z-h/2,w,h)
