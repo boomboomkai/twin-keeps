@@ -11,6 +11,8 @@ const ATTACK={
 const UNDEAD=new Set(['zombie','choker','plague','necro','highnecro','skeleton','vampire','vamplord','banshee','golem'])
 // 音量，以及同一種音效最短要隔幾秒才能再響（人多時不會糊成一團）。
 const MIX={
+  star:[.6,.2],badge:[.7,.3],wave_horn:[.7,1],boss_roar:[.9,1],
+  chest_open:[.7,.4],caravan:[.6,1],fog_wind:[.55,1],war_drum:[.7,1],
   sword:[.5,.09],zombie:[.5,.11],vampire:[.45,.11],bone:[.4,.1],hammer:[.65,.12],golem:[.8,.15],
   musket:[.5,.09],gatling:[.45,.14],mortar:[.7,.15],bolt:[.5,.12],orb:[.5,.12],wail:[.5,.3],crossbow:[.55,.1],soulfire:[.5,.12],cannon:[1,.2],
   explosion:[.8,.14],death_kingdom:[.45,.13],death_undead:[.45,.13],collapse:[.9,.2],castle_fall:[1.2,1],
@@ -50,7 +52,7 @@ export class Sound {
   }
   // at 是發聲位置；不給就當作介面音效，固定音量、置中。
   play(name,at){
-    if(!this.ready())return
+    if(!MIX[name]||!this.ready()||!this.buffers.get(name)?.length)return
     const list=this.buffers.get(name),ctx=this.music.ctx,now=ctx.currentTime,[level,gap]=MIX[name]
     if(!list||now-(this.last[name]??-99)<gap||at&&this.voices>=VOICES)return
     let gain=level,pan=0
@@ -80,7 +82,11 @@ export class Sound {
       else if(this.ready()&&this.buffers.has('horn')){this.hornBy=0;this.play('horn')}
     }
     for(const {type,entity:e,side} of events){
-      if(type==='attack')this.play(ATTACK[e.type],e)
+      if(type==='wave')this.play('wave_horn')
+      else if(type==='boss')this.play('boss_roar')
+      else if(type==='chestTaken')this.play('chest_open')
+      else if(type==='eventStart'&&e.id!=='chest')this.play(e.sound)
+      else if(type==='attack')this.play(ATTACK[e.type],e)
       else if(type==='blast')this.play('explosion',e)
       else if(type==='death')this.play(UNDEAD.has(e.type)?'death_undead':'death_kingdom',e)
       else if(type==='destroyed')e.type==='castle'?this.play('castle_fall'):this.play('collapse',e)

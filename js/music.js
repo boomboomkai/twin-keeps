@@ -1,5 +1,13 @@
+import {ART} from './modes.js'
+export function battleTrack(sim,danger){
+  const race='battle_'+sim.races[0]
+  if(sim.mode?.boss||sim.mode?.waves&&sim.units.some(u=>u.boss&&u.hp>0))return ART.boss?'boss':'battle_danger'
+  if(sim.mode?.waves)return ART.endless?'endless':race
+  return danger?'battle_danger':race
+}
 // 背景音樂。循環秒數由 tools/make_music.py 算出；null 表示只播一次。
 const LOOPS={
+  endless:[0,0],boss:[0,0],
   menu:[56.34, 138.51392],
   battle_kingdom:[60.33, 151.96637],
   battle_undead:[66.92, 162.92],

@@ -296,8 +296,9 @@ export class View {
     else this.camera.position.set(x,d*.74,this.z+d*.673)
     this.camera.lookAt(x,0,this.z)
     this.camera.updateMatrixWorld()
-    this.scene.fog.near=d+(this.tall?d*.23:6)
-    this.scene.fog.far=d+(this.tall?d*.56:24)
+    const mist=this.sim.special?.active?.id==='fog'||this.sim.mode?.rangeFactor
+    this.scene.fog.near=mist?d*.89:d+(this.tall?d*.23:6)
+    this.scene.fog.far=mist?d*1.48:d+(this.tall?d*.56:24)
   }
   project(x,z,y=0) {
     const p=new T.Vector3(x,y,z).project(this.camera)
@@ -404,7 +405,7 @@ export class View {
     if(dead)return
     const scale=this.troops.scale
     this.put('round',0x8f874d,x,.027+floor,z,.95*scale,.036,.85*scale)
-    if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)+floor,z,1.15*scale)
+    if(e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)*(e.boss?1.5:1)+floor,z,1.15*scale*(e.boss?1.6:1))
   }
   effect({type,entity:e,target,side}) {
     if(type==='income')this.paid[side]=this.sim.time
@@ -502,6 +503,16 @@ export class View {
       const r=Math.max(.02,a.life*.58)
       p('bar',a.life>.18?0xfff9de:0xffa026,a.x,a.y,a.z,r,r,r,this.time*8)
     }
+    if(s.special?.active?.id==='chest'){
+      this.glow.put(true,0xffcb45,0,.23,0,2.5,.9)
+      p('bar',0x743613,0,.7,0,2.2,1.15,1.55)
+      p('bar',0xb76024,0,1.42,0,2.2,.44,1.55)
+      p('bar',0xffba32,0,1.13,0,2.26,.15,1.61)
+      for(const x of [-.78,.78])p('bar',0xffc235,x,.94,0,.19,1.52,1.63)
+      p('bar',0xffe777,0,1.08,.83,.44,.5,.16)
+      p('gem',0xffe577,0,2.5,0,.43,.66,.43)
+    }
+    for(const u of s.units)if(u.boss)this.glow.put(true,0xff5028,u.x,.2,u.z,1.55,1)
     if(this.tiles)this.guide()
     this.feel.draw(p,real,this.glow)
     this.parts.upload()

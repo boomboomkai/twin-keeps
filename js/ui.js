@@ -1,3 +1,6 @@
+import {Screens} from './screens.js'
+import {allowed} from './modes.js'
+import {loadRecords} from './records.js'
 import {Tutorial} from './tutorial.js'
 import {RACES, BUILDINGS as B, UNITS as U, RULES as R, MAP as M, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
 
@@ -52,14 +55,14 @@ export class UI {
     this.tutorial=new Tutorial(sim,new URLSearchParams(location.search))
     this.studs=Array.from({length:7},()=>$('studs').appendChild(document.createElement('i')))
     $('teach').hidden=this.tutorial.flags.get('auto')==='1'
-    $('teach').onclick=()=>this.begin(...choices,true)
+
     $('undo').onclick=()=>this.clear()
-    const choices = ['kingdom','undead','普通']
+    const choices = ['kingdom','undead','普通','關']
     const races = Object.keys(RACES)
-    ;[races,races,['簡單','普通','困難']].forEach((keys,i) => {
+    ;[races,races,['簡單','普通','困難'],['關','開']].forEach((keys,i) => {
       const row = document.createElement('div')
       row.className='row'
-      row.innerHTML='<label>'+['我方','敵方','難度'][i]+'</label>'
+      row.innerHTML='<label>'+['我方','敵方','難度','戰場事件'][i]+'</label>'
       for (const key of keys) {
         const button=document.createElement('button')
         button.textContent=RACES[key]?.name || key
@@ -73,7 +76,10 @@ export class UI {
       }
       $('options').append(row)
     })
-    $('start').onclick=()=>this.begin(...choices)
+    this.records=loadRecords()
+    this.screens=new Screens(this,choices)
+    $('teach').onclick=()=>this.screens.play('battle',{teach:true})
+    $('start').onclick=()=>this.screens.play(this.screens.kind)
     $('speed').onclick=()=>{this.speed=this.speed%3+1}
     $('pause').onclick=()=>{this.paused=!this.paused}
     $('home').onclick=()=>view.jump(-M.castleX)
@@ -91,18 +97,22 @@ export class UI {
       if(view.tall)return view.jump((1-2*(e.clientY-box.top)/box.height)*M.halfW,(2*(e.clientX-box.left)/box.width-1)*M.halfH)
       view.jump(((e.clientX-box.left)/box.width*2-1)*M.halfW,((e.clientY-box.top)/box.height*2-1)*M.halfH)
     }
-    $('result').oncancel=e=>e.preventDefault()
+    $('result').oncancel=e=>{e.preventDefault();$('back').click()}
+    $('quit').onclick=()=>$('back').click()
     $('back').onclick=()=>{
       this.pending=null
       $('result').close()
       this.menu=true
+      this.clear()
+      this.screens.home()
       this.guide(0)
       $('hud').hidden=true
       $('title').hidden=false
+      $('modes').querySelector('[aria-pressed=true]').focus()
     }
     $('again').onclick=()=>{
       $('result').close()
-      if(sim.wins.some(w=>w>=R.winsNeeded)) this.begin(...choices)
+      if(sim.mode?.kind||sim.wins.includes(sim.winsNeeded)) this.screens.play(sim.mode?.kind||'battle',{race:sim.races[0],level:sim.mode?.level,events:!!sim.mode?.eventsInterval})
       else {sim.nextRound(); view.jump(-M.castleX); this.showGame()}
     }
   }
@@ -134,7 +144,9 @@ export class UI {
     this.clear()
     this.menu=this.paused=false
     if(this.sim.round===1)this.speed=1
-    this.tutorial.start(teach)
+    if(this.sim.mode?.kind)this.tutorial.end(false)
+    else this.tutorial.start(teach)
+    this.screens.reset()
     $('title').hidden=true
     $('hud').hidden=false
     $('deck').replaceChildren()
@@ -144,6 +156,7 @@ export class UI {
     this.lastUpdate=-1
     RACES[race].build.forEach((key,i)=>{
       const b=B[key], u=U[b.unit], card=document.createElement('button')
+      card.hidden=!allowed(this.sim.mode,0,key)
       card.dataset.key=key
       const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill?'遠程轟炸':'提高收入'
       card.innerHTML=`${face(key,{race})}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
@@ -297,14 +310,16 @@ export class UI {
         this.endAt=performance.now()+(s.winner<0?300:2900)
         this.clear()
         this.keeps()
-        if(s.winner>=0)this.view.jump(s.castles[1-s.winner].x)
+        if(s.winner>=0&&!s.mode?.survive)this.view.jump(s.castles[1-s.winner].x)
       }
       if(!modal.open&&performance.now()>=this.endAt){
-        write(modal.querySelector('small'),s.wins.some(w=>w>=R.winsNeeded)?'對戰結束':'第 '+s.round+' 局結束')
+        write(modal.querySelector('small'),s.wins.includes(s.winsNeeded)?'對戰結束':'第 '+s.round+' 局結束')
         write(modal.querySelector('h2'),s.winner===-1?'平手，再戰一局':s.winner===0?'我方勝利':'敵方勝利')
         write(modal.querySelector('p'),`我方　${s.wins[0]}　比　${s.wins[1]}　敵方`)
         $('badge').className='i '+(s.winner<0?'swords':s.winner?'broken':'crown')
+        this.screens.result()
         modal.showModal()
+        modal.scrollTop=0
       }
       return
     }
@@ -322,13 +337,15 @@ export class UI {
       card.classList.toggle('poor',!this.affordable(card.dataset.key))
       card.classList.toggle('active',card.dataset.key===this.buildKey)
     }
+    $('quit').hidden=!this.paused
+    $('rescue').hidden=!!s.mode?.noRescue
     $('rescue').disabled=s.used[0]
     write($('rescue').lastElementChild,s.used[0]?'已救援':'緊急救援')
     if(performance.now()-this.lastUpdate<90 && this.lastUpdate>=0)return
     this.lastUpdate=performance.now()
     this.keeps()
-    write($('round'),'第 '+s.round+' 局')
-    write($('time'),time(Math.max(0,Math.ceil(R.roundLimit-s.time))))
+    this.screens.hud()
+    write($('time'),time(s.mode?.waves?Math.floor(s.time):Math.max(0,Math.ceil((s.mode?.survive??R.roundLimit)-s.time))))
     write($('gold'),Math.floor(s.gold[0])+' 金')
     write($('income'),'＋'+Math.floor(s.income(0))+' ／ '+Math.ceil(R.incomeInterval-s.time%R.incomeInterval)+' 秒')
     this.minimap()
@@ -337,8 +354,8 @@ export class UI {
     const s=this.sim
     for(const [i,id] of ['blue','red'].entries()){
       const h=Math.max(0,Math.ceil(s.castles[i].hp)), node=$(id)
-      write(node,(i?'敵方':'我方')+' '+h+'　'+s.wins[i]+' 勝')
-      node.nextElementSibling.firstElementChild.style.width=pct(h/R.castleHp)
+      write(node,(i?'敵方':'我方')+' '+h+(s.mode?.kind?'':'　'+s.wins[i]+' 勝'))
+      node.nextElementSibling.firstElementChild.style.width=pct(h/s.castles[i].maxHp)
     }
   }
   minimap(){
@@ -363,6 +380,11 @@ export class UI {
       if(group===s.units)c.arc(e.x,e.z,r,0,Math.PI*2)
       else c.rect(e.x-r,e.z-r,2*r,2*r)
       c.fill();c.stroke()
+    }
+    if(s.special?.active?.id==='chest'){
+      c.fillStyle='#56250d';c.fillRect(-3.5,-3,7,6)
+      c.fillStyle='#ffce39';c.fillRect(-3,-2.5,6,5)
+      c.fillStyle='#9e4c1c';c.fillRect(-3,-.5,6,1)
     }
     c.strokeStyle=tall?'#fff':'#fff2ba'
     c.lineWidth=tall?1.1:.6

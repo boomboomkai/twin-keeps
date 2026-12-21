@@ -1,3 +1,5 @@
+import {allowed,EVENTS,eventDraw,wavePlan,reach as effectiveRange} from './modes.js'
+import {resetStats,stats} from './records.js'
 import {RULES as R, MAP as M, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF} from './data.js'
 
 export const DT = 1/20
@@ -20,7 +22,10 @@ export class Sim {
   constructor(blue='kingdom',red='undead',seed=1) {
     this.reset(blue,red,seed)
   }
-  reset(blue,red,seed) {
+  reset(blue,red,seed,mode=null) {
+    delete this.mode
+    delete this.special
+    if(mode)this.mode=mode
     this.seed=seed>>>0
     this.races=[blue,red]
     this.wins=[0,0]
@@ -31,8 +36,10 @@ export class Sim {
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
     return this.seed/4294967296
   }
+  get winsNeeded(){return this.mode?.winsNeeded??R.winsNeeded}
   nextRound(){
-    if(this.wins.includes(R.winsNeeded)) return false
+    if(this.wins.includes(this.winsNeeded)) return false
+    resetStats(this)
     this.round++
     this.winner=null
     this.tick=0
@@ -54,7 +61,81 @@ export class Sim {
       }
       return this.entity(side,'castle',-dir(side)*M.castleX,0,R.castleHp,2.4)
     })
+    if(this.mode){
+      const m=this.mode
+      this.special={wave:0,next:m.eventsInterval,seed:this.seed^EVENTS.seedMask}
+      for(const side of [0,1]){
+        const c=this.castles[side]
+        c.hp=c.maxHp=c.hp*(m.castleHpFactor?.[side]??1)
+        for(const {key,x,z} of m.prebuilt?.[side]||[]){
+          this.gold[side]=B[key].cost
+          const slot=this.slots.find(p=>p.side===side&&!p.building&&p.z===z&&p.x===x)
+          if(this.build(side,key,slot))slot.building.remaining=0
+        }
+        this.gold[side]=m.startGold?.[side]??R.startGold
+      }
+      this.events.length=0
+    }
     return true
+  }
+  gain(side,amount){
+    this.gold[side]+=amount
+    stats(this,side).income+=amount
+  }
+  endEvent(){
+    this.emit('eventEnd',this.special.active)
+    this.special.active=null
+  }
+  battlefield(){
+    const f=this.special
+    if(this.time===f.next-EVENTS.notice){
+      ;[f.seed,f.omen]=eventDraw(f.seed)
+      this.emit('omen',f.omen)
+    }
+    if(this.time===f.next){
+      f.active=f.omen
+      f.omen=null
+      f.next+=this.mode.eventsInterval
+      f.end=this.time+f.active.duration
+      this.emit('eventStart',f.active)
+      if(f.active.id==='caravan')for(const side of [0,1])this.gain(side,f.active.gold)
+    }
+    if(f.active&&this.time>=f.end)this.endEvent()
+    if(f.active?.id==='chest'){
+      const nearest=[Infinity,Infinity]
+      for(const u of this.units)if(alive(u)&&u.expires>this.time)nearest[u.side]=Math.min(nearest[u.side],u.x*u.x+u.z*u.z)
+      const side=+(nearest[1]<nearest[0])
+      if(nearest[0]!==nearest[1]&&nearest[side]<=EVENTS.radius**2){
+        this.gain(side,f.active.gold)
+        stats(this,side).chests++
+        this.emit('chestTaken',this.castles[side])
+        this.endEvent()
+      }
+    }
+  }
+  wave(w){
+    const n=++this.special.wave,plan=wavePlan(w,n)
+    const live=this.units.filter(u=>u.side&&alive(u))
+    const count=Math.min(w.cap-live.length,plan.count)
+    this.emit('wave',{n})
+    if(!count){
+      for(const u of live){u.hp*=1+plan.count/w.cap;u.maxHp*=1+plan.count/w.cap}
+      if(plan.boss)this.promote(live.find(u=>!u.boss)||live[0],w)
+      return
+    }
+    for(let i=0;i<count;i++){
+      const lane=(i+n)%2,boss=!i&&plan.boss
+      const type=boss?w.boss:w.roster[i%Math.min(n,w.roster.length)]
+      const row=Math.floor(i/(2*w.columns))%w.rows
+      const u=this.spawn(1,type,M.convergeX+(i>>1)%w.columns,M.laneZ[lane]+(row-(w.rows-1)/2)*w.spacing,lane)
+      u.hp=u.maxHp=u.hp*plan.hp*plan.count/count
+      if(boss)this.promote(u,w)
+    }
+  }
+  promote(u,w){
+    u.boss=true
+    u.hp=u.maxHp=u.maxHp*w.bossHp
+    this.emit('boss',u)
   }
   entity(side,type,x,z,hp,r){
     return {id:++this.id,side,type,x,z,px:x,pz:z,hp,maxHp:hp,r,armor:'fort',
@@ -73,17 +154,19 @@ export class Sim {
   construct(b,key){
     const d=B[key]
     this.gold[b.side]-=d.cost
+    stats(this,b.side).built.push(key)
+    if(!b.spent&&d.unit)stats(this,b.side).camps++
     b.spent+=d.cost
     b.hp=b.hp/b.maxHp*d.hp
     b.maxHp=d.hp
     b.type=key
     b.remaining=b.duration=d.kind==='tower'?8:2
-    b.timer=d.unit?U[d.unit].spawn:d.cd||0
+    b.timer=d.unit?U[d.unit].spawn*(this.mode?.spawnFactor?.[b.side]??1):d.cd||0
     this.emit('construction',b)
     return true
   }
   build(side,key,slot){
-    if(this.winner!==null || !this.slots.includes(slot) || slot.side!==side || slot.building ||
+    if(this.winner!==null || !allowed(this.mode,side,key) || !this.slots.includes(slot) || slot.side!==side || slot.building ||
       !RACES[this.races[side]].build.includes(key) || this.gold[side]<B[key].cost) return false
     if(key==='chest' && this.buildings.filter(b=>b.side===side && b.type===key && alive(b)).length>=R.chestMax)return false
     const b=this.entity(side,key,slot.x,slot.z,B[key].hp,1.35)
@@ -93,17 +176,18 @@ export class Sim {
   }
   upgrade(side,b,key){
     return this.winner===null && b?.side===side && b.slot?.building===b && !b.remaining &&
-      !!B[b.type].upg?.includes(key) && this.gold[side]>=B[key].cost && this.construct(b,key)
+      allowed(this.mode,side,key) && !!B[b.type].upg?.includes(key) && this.gold[side]>=B[key].cost && this.construct(b,key)
   }
   sell(side,b){
     if(this.winner!==null || b?.side!==side || b.slot?.building!==b)return false
+    stats(this,side).sold++
     this.gold[side]+=b.spent*R.sellRefund
     this.hurt(b,b.hp)
     this.buildings.splice(this.buildings.indexOf(b),1)
     return true
   }
   rescue(side){
-    if(this.winner!==null || this.used[side])return false
+    if(this.winner!==null || this.mode?.noRescue || this.used[side])return false
     this.used[side]=true
     for(const u of this.units) if(u.side!==side && u.x*dir(side)<0)this.hurt(u,R.rescueDamage)
     this.events.push({type:'rescue',entity:this.castles[side],side})
@@ -115,16 +199,19 @@ export class Sim {
     Object.assign(u,{lane,armor:d.armor,def:d.def,air:!!d.air,target:null,
       expires:this.time+(d.life||Infinity),raiseAt:this.time+(d.raise||Infinity),
       poison:0,poisonTicks:0,stun:0,slow:0,slowUntil:0,dx:0,dz:0,joining:Math.abs(z-laneZ(x,lane))>1})
+    stats(this,side).spawned++
     this.units.push(u)
     this.emit('spawn',u)
     return u
   }
-  hurt(t,amount){
+  hurt(t,amount,expired=false){
+    if(t.type==='castle'&&this.mode?.invulnerable?.[t.side])return
     if(!alive(t))return
     t.hp=Math.max(0,t.hp-amount)
     this.emit('hit',t)
     if(!alive(t)){
       if(U[t.type]){
+        if(!expired){const s=stats(this,1-t.side);s.kills++;if(t.air)s.air++}
         if(!t.air && !U[t.type].summoned)this.corpses.push({x:t.x,z:t.z,lane:t.lane,end:this.time+15})
         this.emit('death',t)
       }else{
@@ -148,11 +235,12 @@ export class Sim {
       roll+=d.bash[1]
       if(U[t.type])t.stun=Math.max(t.stun,this.time+d.bash[2])
     }
+    if(U[a.type]&&this.mode?.damageFactor)roll*=this.mode.damageFactor
     const dealt=Math.min(t.hp,damage(roll,d.atk||'siege',t.armor,t.def+t.aura))
     this.hurt(t,dealt)
     if(d.lifesteal && alive(a))a.hp=Math.min(a.maxHp,a.hp+dealt*d.lifesteal)
     if(U[t.type]){
-      if(d.poison){t.poison=d.poison[0];t.poisonTicks=Math.round(d.poison[1]/DT)}
+      if(d.poison){t.poison=d.poison[0]*(this.mode?.damageFactor??1);t.poisonTicks=Math.round(d.poison[1]/DT)}
       if(d.slow){t.slow=d.slow[0];t.slowUntil=this.time+d.slow[1]}
     }
   }
@@ -196,14 +284,14 @@ export class Sim {
     if(d.unit){
       this.spawn(b.side,d.unit,b.x,b.z,b.lane)
       if(Math.abs(b.z)<Math.abs(M.laneZ[0]))b.lane=1-b.lane
-      b.timer=U[d.unit].spawn
+      b.timer=U[d.unit].spawn*(this.mode?.spawnFactor?.[b.side]??1)
     }else if(d.skill==='raise'){
       this.raise(b,true);b.timer=d.cd
     }else if(d.skill==='cannon'){
       const list=this.buildings.filter(e=>e.side!==b.side && alive(e))
       this.attack(b,list[Math.floor(this.random()*list.length)]||this.castles[1-b.side],d)
     }else{
-      let best=d.range**2,target
+      let best=effectiveRange(d,this.mode,this.special?.active)**2,target
       for(const u of this.units)if(u.side!==b.side && alive(u) && distance2(b,u)<=best){best=distance2(b,u);target=u}
       if(target)this.attack(b,target,d)
       else b.timer=0
@@ -212,8 +300,11 @@ export class Sim {
   // 每四步分批索敵，近距離推擠每步更新。
   move(u){
     const d=U[u.type], sign=dir(u.side)
+    const event=this.special?.active
+    const range=effectiveRange(d,this.mode,event)
+    const pace=event?.speed??1
     const scan=(this.tick+u.id)%4===0 || (u.target && !alive(u.target))
-    const reach=Math.max(5,d.range+1), radius=scan?reach:1.2
+    const reach=Math.max(5,range+1), radius=scan?reach:1.2
     let best=reach**2,target=null,sx=0,sz=0
     for(let i=Math.floor((u.x-radius)/5);i<=Math.floor((u.x+radius)/5);i++)
       for(let j=Math.floor((u.z-radius)/5);j<=Math.floor((u.z+radius)/5);j++){
@@ -244,17 +335,18 @@ export class Sim {
       u.target=target
     }
     const t=u.target
-    u.timer=Math.max(0,u.timer-DT)
+    u.timer=Math.max(0,u.timer-DT*pace)
     if(this.time>=u.stun){
       if(this.time>=u.raiseAt){this.raise(u,false);u.raiseAt=this.time+d.raise}
-      if(t && distance2(u,t)<=(d.range+t.r)**2){
+      if(t && distance2(u,t)<=(range+t.r)**2){
         if(u.timer<1e-8)this.attack(u,t,d)
       }else{
         const lane=laneZ(u.x,u.lane)
         if(Math.abs(lane-u.z)<1.2)u.joining=false // 上了路就往前走，不必擠到正中央
-        const dx=t?t.x-u.x:u.joining?0:sign*1.5
-        const dz=t?t.z-u.z:laneZ(u.x+dx,u.lane)-u.z
-        const speed=d.speed*DT*(this.time<u.slowUntil?1-u.slow:1)/Math.max(.1,Math.sqrt(dx*dx+dz*dz))
+        const seek=event?.id==='chest'&&Math.abs(u.x)<EVENTS.approach
+        const dx=seek?-u.x:t?t.x-u.x:u.joining?0:sign*1.5
+        const dz=seek?-u.z:t?t.z-u.z:laneZ(u.x+dx,u.lane)-u.z
+        const speed=d.speed*DT*pace*(this.time<u.slowUntil?1-u.slow:1)/Math.max(.1,Math.sqrt(dx*dx+dz*dz))
         sx+=speed*dx;sz+=speed*dz
       }
     }
@@ -264,12 +356,14 @@ export class Sim {
   step(){
     if(this.winner!==null)return
     this.time=++this.tick/20
+    if(this.mode?.eventsInterval)this.battlefield()
+    if(this.mode?.waves&&this.time%this.mode.waves.interval===0)this.wave(this.mode.waves)
     this.corpses=this.corpses.filter(c=>c.end>this.time)
     for(const b of this.buildings)this.produce(b)
     for(const list of this.grid.values())list.length=0
     for(const u of this.units){
       if(!alive(u))continue
-      if(u.expires<=this.time)this.hurt(u,u.hp)
+      if(u.expires<=this.time)this.hurt(u,u.hp,true)
       else if(u.poisonTicks>0){u.poisonTicks--;this.hurt(u,u.poison*DT)}
       const key=cell(u.x,u.z)
       if(!this.grid.has(key))this.grid.set(key,[])
@@ -286,19 +380,21 @@ export class Sim {
     for(const u of this.units){
       u.px=u.x;u.pz=u.z
       u.x=Math.max(-M.halfW,Math.min(M.halfW,u.x+u.dx))
+      if(!u.side&&this.mode?.holdLine!=null)u.x=Math.min(u.x,this.mode.holdLine)
       u.z=Math.max(-M.halfH,Math.min(M.halfH,u.z+u.dz))
     }
     this.buildings=this.buildings.filter(alive)
     if(this.tick%(20*R.incomeInterval)===0){
       for(const side of [0,1]){
         const amount=this.income(side)
-        this.gold[side]+=amount
+        this.gain(side,amount)
         this.events.push({type:'income',side,amount})
       }
     }
     const [a,b]=this.castles
-    if(!a.hp || !b.hp || this.time>=R.roundLimit){
-      this.winner=a.hp===b.hp?-1:+(a.hp<b.hp)
+    const survived=this.mode?.survive&&this.time>=this.mode.survive&&a.hp>0
+    if(!a.hp || !b.hp || survived || (!this.mode?.waves&&this.time>=R.roundLimit)){
+      this.winner=survived?0:a.hp===b.hp?-1:+(a.hp<b.hp)
       if(this.winner>=0)this.wins[this.winner]++
       this.events.push({type:'roundEnd',winner:this.winner})
     }

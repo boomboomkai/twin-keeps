@@ -1,3 +1,4 @@
+import {allowed} from './modes.js'
 import { BUILDINGS as B, UNITS as U, RACES, MAP, DAMAGE_TABLE as D } from './data.js'
 
 // 只讀取公開戰況。所有花費、施工與技能冷卻都由模擬器裁定。
@@ -10,6 +11,8 @@ export class AI {
 
   step() {
     const { sim: s, side, level } = this
+    if (side && s.mode?.waves) return
+    const can = key => key !== this.ban && allowed(s.mode,side,key)
     if (s.winner !== null) return
     if (this.round !== s.round) {
       this.round = s.round
@@ -51,7 +54,7 @@ export class AI {
     const pushed = Math.max(...pressure)
     // 救援只有一次。等城堡受傷，或敵方大軍深入半場才清場。
     const hp = s.castles[side].hp
-    if (!s.used[side] && danger && (level ? hp < (level === 2 ? 1800 : 4600) || kills >= 24 :
+    if (!s.mode?.noRescue && !s.used[side] && danger && (level ? hp < (level === 2 ? 1800 : 4600) || kills >= 24 :
         hp < 4800))
       s.rescue(side)
 
@@ -91,38 +94,38 @@ export class AI {
       const has = kind => own.some(b => B[b.type].kind === kind)
       const ready = key => s.gold[side] >= B[key].cost
       // 在兵營前方攔截，側翼受壓才花錢蓋塔。
-      if (pushed && !has('tower') && cards[5] !== this.ban) {
+      if (pushed && !has('tower') && can(cards[5])) {
         if (ready(cards[5])) build(cards[5], MAP.laneZ[threatened], 25.5)
         return
       }
       // 兩城健康才存金庫。有塔掩護時容許較大的兵潮，避免反覆中斷存錢。
-      if (lead >= -2 && pushed <= (has('tower') ? 12 : 6) && danger < 3 && !urgent && s.time < 260 && this.ban !== 'chest' &&
+      if (lead >= -2 && pushed <= (has('tower') ? 12 : 6) && danger < 3 && !urgent && s.time < 260 && can('chest') &&
           s.castles.every(c => c.hp > c.maxHp * 0.65) && !has('chest')) {
         if (ready('chest')) build('chest', 0, MAP.convergeX)
         return
       }
-      if (camps.length >= (lead < 0 ? 10 : 9) && enemies >= 5 && danger < 3 && !has('special') && cards[6] !== this.ban) {
+      if (camps.length >= (lead < 0 ? 10 : 9) && enemies >= 5 && danger < 3 && !has('special') && can(cards[6])) {
         if (ready(cards[6])) build(cards[6], 0, MAP.convergeX - 4)
         return
       }
     }
-    if (!expand && cards[5] !== this.ban && slots.length && camps.length && pushed >= (active ? 4 : [5, 2, 1][level]) && !hasTower) {
+    if (!expand && can(cards[5]) && slots.length && camps.length && pushed >= (active ? 4 : [5, 2, 1][level]) && !hasTower) {
       build(cards[5], MAP.laneZ[threatened], urgent && air ? 16.5 : MAP.convergeX - 2)
       return
     }
     const chests = own.filter(b => b.type === 'chest').length
     const specials = own.filter(b => B[b.type].kind === 'special').length
-    const improving = this.upgradeFirst && camps.some(b => B[b.type].upg?.some(k => k !== this.ban)) &&
+    const improving = this.upgradeFirst && camps.some(b => B[b.type].upg?.some(k => can(k))) &&
       !camps.some(b => b.spent > B[b.type].cost)
     // 兩路有兵源後選擇先存寶箱或先支援前線。零星敵軍有塔可擋就繼續存錢。
     const safe = !danger && (!pushed || (pushed <= 2 && hasTower))
-    if (!expand && this.ban !== 'chest' && (!active || (!urgent && camps.length >= 8)) && slots.length && safe && !improving && chests < (level ? 1 : this.savings) && camps.length >= 2 + chests &&
+    if (!expand && can('chest') && (!active || (!urgent && camps.length >= 8)) && slots.length && safe && !improving && chests < (level ? 1 : this.savings) && camps.length >= 2 + chests &&
         (this.economyFirst || specials || chests)) {
       build('chest', 0, MAP.convergeX)
       return
     }
     const supportAt = level ? 6 : 2
-    if (!expand && cards[6] !== this.ban && (!level || !air || camps.length >= 3) && slots.length &&
+    if (!expand && can(cards[6]) && (!level || !air || camps.length >= 3) && slots.length &&
         camps.length >= supportAt && !danger && !improving &&
         specials < (level ? 1 : Math.floor(camps.length / 2)) && (!urgent || specials < 1)) {
       build(cards[6], 0, MAP.convergeX - 4)
@@ -159,7 +162,7 @@ export class AI {
     const choices = []
     if (slots.length) {
       for (const key of cards) {
-        if (key === this.ban || !B[key].unit || (!camps.length && B[key].cost > s.gold[side])) continue
+        if (!can(key) || !B[key].unit || (!camps.length && B[key].cost > s.gold[side])) continue
         // 缺越多錢，越不值得放棄下一波兵和收入。
         const shortfall = Math.max(0, B[key].cost - s.gold[side])
         choices.push({ key, value: score(key) - (level ? shortfall / (hard ? 60 : 260) : 0) })
@@ -171,7 +174,7 @@ export class AI {
       for (const b of camps) {
         if (b.remaining > 0 || b.timer < 4) continue
         for (const key of B[b.type].upg || [])
-          if (key !== this.ban && (!improve || (b.timer >= 8 && B[key].cost <= s.gold[side] && !(air && U[B[key].unit].noAir)))) {
+          if (can(key) && (!improve || (b.timer >= 8 && B[key].cost <= s.gold[side] && !(air && U[B[key].unit].noAir)))) {
             // 平穩時也存錢買高階兵，急守時避免重置出兵倒數。
             const bonus = (improving ? 1.5 : 0.1) + (level && B[key].cost >= 230 ? 0.55 : 0)
             choices.push({ key, b, value: score(key, b.spent) + (improve ? 2 : active ? -0.55 : bonus) })

@@ -289,3 +289,75 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 .tall .actions{padding:2px 0;bottom:-4px}
 .tall .actions button{font-size:13px;--v:6px}
 .tall #hud:has(#info:not([hidden])) #rescue{visibility:visible;bottom:calc(var(--bottom) + 27vh + 8px);right:5px;left:auto}
+
+/* 模式選單和戰報共用木框，短螢幕只捲動框內內容。 */
+#title{grid-template:100% / 100%}
+.menuBody{max-height:100%;width:min(100%,800px);grid-template-rows:auto minmax(0,1fr)}
+.crest{width:min(60vw,65vh,720px);pointer-events:none}
+.setup,dialog.wood{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+.setup{max-height:calc(70dvh - 48px);margin-top:-2%;min-height:0}
+#modes{margin-bottom:.5em}
+#best{margin:.8em;color:var(--gold)}
+#extras{position:absolute;right:calc(var(--safe-right) + 8px);bottom:calc(var(--safe-bottom) + 5px)}
+#extras #teach{position:static;min-height:44px}
+#extras button{flex:auto}
+#options label{font-size:1em;letter-spacing:0}
+.tall .setup{max-height:calc(100dvh - 104px - min(43vw,22vh) - var(--safe-top) - var(--safe-bottom))}
+.tall #credit{font-size:9px;max-width:38%;bottom:6px}
+dialog.wood{--fr:32px;width:min(96vw,470px);max-width:96vw;max-height:94dvh;padding:10px;font-size:clamp(14px,1.2vw,18px)}
+dialog.wood h2{font-size:1.65em;line-height:44px;margin:0}
+dialog.wood p{font-size:1.08em;margin:.45em 0}
+dialog.wood button,#modes button{min-width:44px;min-height:44px;--v:7px;padding:0 3px}
+.dismiss{position:sticky;float:right;top:0;width:44px;margin-left:-44px;z-index:5}
+#trail{position:relative;max-width:336px;margin:6px auto;display:grid;gap:16px;padding:3px 0;background-size:100% 100%}
+#trail svg{position:absolute;width:100%;height:100%;inset:0}
+#trail button{position:relative;transform:translateX(-50%);width:52%;font-size:clamp(12px,3.6vw,14px);--v:5px;height:44px}
+#trail button:disabled{filter:saturate(.25) brightness(.82)}
+#go,#next{width:100%;margin:6px 0}
+.goals{margin:.5em auto;text-align:left;width:max-content;max-width:100%;color:var(--gold);line-height:1.65}
+#summary .won{display:inline-block;margin:0 .4em;white-space:nowrap}
+#medals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#medals button{flex-direction:column;--v:6px;padding:4px 0;font-size:clamp(13px,3.6vw,16px)}
+#medals .i{width:2.6em;height:2.6em}
+#medals .dim{filter:saturate(.25) brightness(.74)}
+#hint{color:var(--gold);min-height:2.8em}
+#result #badge{width:3.5em;height:3.5em;margin:0 auto}
+#summary{margin-bottom:.6em}
+#summary table{width:100%;table-layout:fixed;border-spacing:0;background:#33170259;border-radius:12px;margin:.5em 0}
+#summary th{color:var(--gold)}
+#hud>#notice{pointer-events:none;--fr:16px;top:calc(var(--top) + 12px);left:50%;transform:translateX(-50%);padding:0 .55em;white-space:nowrap}
+.tall #hud>#notice{top:calc(var(--top) + 56px);left:59%;font-size:13px}
+#hud>#quit{z-index:6;top:43%;left:50%;transform:translateX(-50%)}
+@media(max-height:500px) and (orientation:landscape){
+ .menuBody{grid-template-columns:40% 56%;grid-template-rows:minmax(0,1fr);height:100%;padding:0}
+ .crest{width:100%}
+ .setup{margin:0;width:100%;max-height:96dvh;--fr:24px}
+ #extras{right:auto;left:3%;bottom:30px}
+ #title>.sound{right:auto;left:6px;z-index:2}
+ #options label{font-size:12px}
+ #options button,#modes button{--v:5px;padding:0}
+ #modes{margin-bottom:2px}
+ #start{min-height:44px;--v:8px;margin:0}
+ .rules{display:none}
+ #hud>#notice{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ dialog *,#modes *{animation:none;transition:none;scroll-behavior:auto}
+}
+
+#hud header button,#hud #coach button,#hud #placement button{min-height:44px}
+#hud #close,#hud .sound{min-width:44px;min-height:44px}
+@media(max-height:500px) and (orientation:landscape){
+ #hud:has(#coach:not([hidden]),#placement:not([hidden])) #notice{top:calc(var(--top) + 76px)}
+}
+
+#trail>.i{position:absolute;right:8%;bottom:2%;font-size:1.7em}
+#trail>.crown{bottom:auto;top:2%;left:5%}
+#trail button:active:not(:disabled){transform:translateX(-50%)}
+@media(max-width:640px){
+ #options label{flex-shrink:0}
+ #trail button{font-size:12px;padding:0}
+}
+@media(max-height:700px) and (orientation:portrait){.rules{display:none}}
+/* 價格一定蓋在建築圖上面。 */
+#deck strong{position:relative;z-index:1}

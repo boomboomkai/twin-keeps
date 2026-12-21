@@ -105,7 +105,7 @@ export class Troops {
     let squad=this.squads.get(key)
     if(!squad)this.squads.set(key,squad=new Squad(this.scene,e.type,e.side,this.shadows))
     const look=squad.look,cd=UNITS[e.type].cd
-    squad.actor.group.scale.setScalar(look.scale*this.scale)
+    squad.actor.group.scale.setScalar(look.scale*this.scale*(e.boss?1.5:1))
     const x=e.px+(e.x-e.px)*alpha+(look.back||0)*(e.side?1:-1),z=e.pz+(e.z-e.pz)*alpha
     let clip='idle',t=now+e.id*.37
     const floor=deck(x,z)

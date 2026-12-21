@@ -3,7 +3,7 @@ import {AI} from './ai.js'
 import {View} from './view.js'
 import {UI} from './ui.js'
 import {MAP,RULES} from './data.js'
-import {Music} from './music.js'
+import {Music,battleTrack} from './music.js'
 import {Sound} from './sound.js'
 import {showStudioSplash,studioAudio} from './splash.js'
 
@@ -18,18 +18,20 @@ const cover=document.querySelector('#splash')
 let intro=flags.get('splash')==='1'||!auto&&flags.get('debug')!=='1'
 if(intro)showStudioSplash(cover,studioAudio(music,()=>{intro=false}))
 else cover.remove()
+ui.sound=sound
 let bots=[], accumulator=0, round=0, danger=false
-function start(blue,red,level,teach=false){
-  sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0])
-  bots=(auto?[0,1]:[1]).map(side=>new AI(sim,side,level))
+function start(blue,red,level,teach=false,mode=null){
+  ui.difficulty=level
+  sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0],mode)
+  bots=(auto?[0,1]:[1]).filter(side=>!side||!mode?.waves).map(side=>new AI(sim,side,level))
   round=0
   ui.showGame(teach)
 }
 let last=performance.now(),sample=last,frames=0
 const meter=document.createElement('output')
 if(flags.get('debug')==='1'){
-  window.__game={sim,view,ui,music,sound,feel:view.feel,tutorial:{step(n){
-    if(auto||sim.round!==1||ui.menu)return
+  window.__game={records:ui.records,startMode:(kind,arg)=>ui.screens.play(kind,arg),sim,view,ui,music,sound,feel:view.feel,tutorial:{step(n){
+    if(sim.mode?.kind||auto||sim.round!==1||ui.menu)return
     ui.clear()
     if(n===2)document.querySelector('#deck button').click()
     ui.tutorial.step(n)
@@ -45,7 +47,7 @@ function score(){
   if(sim.winner===0)return 'victory'
   if(sim.winner===1)return 'defeat'
   danger||=sim.castles.some(c=>c.hp<RULES.castleHp*.3)
-  return danger?'battle_danger':'battle_'+sim.races[0]
+  return battleTrack(sim,danger)
 }
 function frame(now){
   const ms=now-last,dt=Math.min(.5,ms/1000)
@@ -76,6 +78,7 @@ function frame(now){
       accumulator-=DT
     }
     view.render(Math.min(1,accumulator/DT),elapsed,sim.events,real)
+    ui.screens.hear(sim.events)
     sound.hear(sim.events)
     sim.events.length=0
     ui.update()
