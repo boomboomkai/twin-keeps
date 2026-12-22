@@ -2,6 +2,7 @@ import {CAMPAIGN,ENDLESS,EVENTS,ART,ACHIEVEMENTS,totalStars} from './modes.js'
 import {finish,saveRecords} from './records.js'
 import {RACES,HEROES} from './data.js'
 import {raceCards} from './menu.js'
+import {atlas} from './atlas.js'
 
 const $=id=>document.getElementById(id)
 const clock=t=>Math.floor(t/60)+'：'+String(Math.floor(t%60)).padStart(2,'0')
@@ -54,7 +55,7 @@ export class Screens{
     const blue=Object.hasOwn(RACES,arg.race)?arg.race:race
     const level=CAMPAIGN[(arg.level??arg)-1]
     if(kind==='campaign'&&!level)return
-    for(const id of ['result','mission','book'])$(id).close()
+    for(const id of ['result','mission','book','atlas'])$(id).close()
     if(kind==='campaign')this.ui.begin(blue,level.enemy,level.difficulty,false,level.mode)
     else if(kind==='endless')this.ui.begin(blue,ENDLESS.enemy,'普通',false,ENDLESS)
     else {
@@ -67,42 +68,48 @@ export class Screens{
     }
   }
   campaign(){
-    const r=this.ui.records
-    const xs=[27,55,73,51,27,47,72,56,28,48]
-    const points=xs.map((x,i)=>x+','+(565-i*60)).join(' ')
-    const book=open('book',`<h2>闖關　${totalStars(r)} ★</h2><div id="trail">
-      <svg viewBox="0 0 100 590" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}" fill="none" stroke="#3b1808" stroke-width="7" vector-effect="non-scaling-stroke"/><polyline points="${points}" fill="none" stroke="#ffcf72" stroke-width="4" stroke-dasharray="9 6" vector-effect="non-scaling-stroke"/></svg>
-      ${CAMPAIGN.map((l,i)=>{
-        const locked=!this.unlock&&i&&!r.stars[i-1][0]
-        return `<button style="left:${xs[i]}%;order:${10-i}" ${locked?'disabled':''} class="${r.stars[i][0]?'gold':''}">${i+1} ${l.name}　${locked?'未解鎖':stars(r.stars[i])}</button>`
-      }).join('')}</div>`)
-    if(ART.campaign)$('trail').style.backgroundImage='url(ui/campaign.webp)'
-    else $('trail').insertAdjacentHTML('afterbegin','<i class="i tower"></i><i class="i crown"></i>')
+    const d=$('atlas'),r=this.ui.records
     const at=r.stars.findIndex(row=>!row[0])
-    // 轉向後視窗大小會變，重新把目前關卡移到中間。
-    const level=book.querySelectorAll('#trail button')[at<0?9:at],center=()=>level.scrollIntoView({block:'center'})
-    center()
-    new ResizeObserver(()=>level.isConnected&&center()).observe(book)
-    book.querySelectorAll('#trail button').forEach((b,i)=>b.onclick=()=>this.mission(i))
+    let kind
+    const draw=()=>{
+      const now=innerHeight>innerWidth?'tall':'wide'
+      if(now!==kind){
+        kind=now
+        d.innerHTML=atlas(kind,r.stars,at,this.unlock)
+        d.querySelector('.top button').onclick=()=>d.close()
+        d.querySelector('#feats').onclick=()=>this.records()
+        d.querySelectorAll('#trail button').forEach((b,i)=>b.onclick=()=>this.mission(i))
+      }
+      // 目前關卡移到畫面中間；轉向後重算一次。
+      const flag=d.querySelectorAll('#trail button')[at<0?9:at]
+      flag.scrollIntoView({block:'center',inline:'center'})
+    }
+    if(!d.open)d.showModal()
+    draw()
+    this.watch?.disconnect()
+    this.watch=new ResizeObserver(()=>d.open&&draw())
+    this.watch.observe(d)
+    d.tabIndex=-1
+    d.focus({preventScroll:true})
   }
   mission(i){
     const l=CAMPAIGN[i]
     const track=l.mode.boss?'boss':null
     this.track=track
-    open('mission',`<h2>${l.name}</h2><strong>${RACES[l.enemy].name}・${l.difficulty}</strong>
-      <p>${l.rule}</p>${this.goals(i,this.ui.records.stars[i])}
+    open('mission',`<h2>${l.name}</h2><div class="chips"><span class="red">敵方 ${RACES[l.enemy].name}</span><span>難度 ${l.difficulty}</span></div>
+      <div class="paper"><p>${l.rule}</p>${this.goals(i,this.ui.records.stars[i])}</div>
       <button class="gold" id="go">出戰</button>`)
     $('go').before(raceCards('blue',this.choices[0],r=>{this.menu.set(0,r);this.menu.build();this.home();this.track=track}))
     $('go').onclick=()=>this.play('campaign',i+1)
   }
   goals(i,row){
-    return '<div class="goals">'+CAMPAIGN[i].goals.map((g,j)=>'<div>'+(row[j]?'★ ':'☆ ')+g+'</div>').join('')+'</div>'
+    return '<div class="goals">'+CAMPAIGN[i].goals.map((g,j)=>`<div class="${row[j]?'on':''}"><i>★</i>${g}</div>`).join('')+'</div>'
   }
   records(){
     const r=this.ui.records
-    const d=open('book',`<h2>戰績</h2>勝場 ${r.wins}　連勝 ${r.streak}　最高連勝 ${r.bestStreak}<br>
-      最快勝利 ${r.fastest?clock(r.fastest):'尚無'}　最高 ${r.wave} 波　${totalStars(r)} ★
-      <p id="hint" aria-live="polite">點徽章查看取得方式</p><div id="medals">
+    const d=open('book',`<h2>戰績</h2><div class="paper"><div class="cells three">
+      ${[['勝場',r.wins],['目前連勝',r.streak],['最高連勝',r.bestStreak],['最快勝利',r.fastest?clock(r.fastest):'尚無'],['無盡最高',r.wave+' 波'],['闖關星數',totalStars(r)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+      <p id="hint" aria-live="polite">點徽章查看取得方式</p></div><h3>徽章<small>${r.badges.length}／${ACHIEVEMENTS.length}</small></h3><div id="medals">
       ${ACHIEVEMENTS.map(a=>`<button class="${r.badges.includes(a.id)?'gold':'dim'}">${icon('badges',a.icon)}${a.name}</button>`).join('')}</div>`)
     d.querySelectorAll('#medals button').forEach((b,i)=>b.onclick=()=>{
       const a=ACHIEVEMENTS[i]
@@ -155,7 +162,7 @@ export class Screens{
       saveRecords(records)
     }
     const rows=[['擊殺','kills'],['出兵','spawned'],['兵營','camps'],['總收入','income'],['時間','duration']]
-    let html='<table><tr><th>我方</th><th></th><th>敵方</th></tr>'
+    let html='<table><tr><th class="blue">我方</th><th></th><th class="red">敵方</th></tr>'
     for(const [title,k] of rows){
       const [a,b]=sides.map(x=>k==='duration'?clock(x[k]):Math.floor(x[k]))
       html+='<tr><td>'+a+'</td><th>'+title+'</th><td>'+b+'</td></tr>'
@@ -175,7 +182,7 @@ export class Screens{
     }
     if(badges.length){
       sound.play('badge')
-      html+='<div>新徽章　'+badges.map(a=>'<span class="won">'+icon('badges',a.icon)+a.name+'</span>').join('')+'</div>'
+      html+='<div class="new"><b>新徽章</b>'+badges.map(a=>'<span class="won">'+icon('badges',a.icon)+a.name+'</span>').join('')+'</div>'
     }
     $('summary').innerHTML=html
     const more=s.winner===0&&!!CAMPAIGN[i+1]

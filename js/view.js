@@ -318,7 +318,7 @@ export class View {
     return this.wideView={distance,x:-22,z}
   }
   focusSheet() {
-    this.jump(this.sheet.x-this.distance*.22,this.sheet.z)
+    this.jump(this.sheet.x-this.distance*.26,this.sheet.z)
   }
   // 橫式三岔地圖的鏡頭略往下移，下路才不會躲在卡片後面。
   jump(x,z=!this.tall&&this.map.laneZ.length>2?5:0) {
