@@ -99,10 +99,9 @@ export class Menu{
     heroes.className='switch heroes'
     heroes.setAttribute('role','switch')
     this.showHeroes=()=>{
-      const unavailable=c.slice(0,2).includes('elf'),on=c[5]==='開'&&!unavailable
-      heroes.disabled=unavailable
+      const on=c[5]==='開'
       heroes.setAttribute('aria-checked',on)
-      heroes.innerHTML='<span>英雄<small>'+(unavailable?'精靈參戰，雙方英雄停用':HEROES.erin.appear+' 秒登場，倒下後復活')+'</small></span><i class="knob">'+(on?'開':'關')+'</i>'
+      heroes.innerHTML='<span>英雄<small>'+HEROES.erin.appear+' 秒登場，倒下後復活'+'</small></span><i class="knob">'+(on?'開':'關')+'</i>'
     }
     heroes.onclick=()=>this.set(5,c[5]==='開'?'關':'開')
     this.showHeroes()

@@ -12,7 +12,7 @@ const pct = n => Math.round(n * 100) + '%'
 const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
 const art = (type,side) => `ui/b/${buildingModel(type,side.race)}_${side.team?'red':'blue'}.webp`
 const face = (type,side) => `<img src="${art(type,side)}" alt="" draggable="false">`
-const heroSkill=d=>d.damage?'範圍傷害 '+d.damage+' · '+(d.stun?'暈眩 '+d.stun+' 秒':'緩速 '+pct(d.slow)+' · '+d.slowDuration+' 秒'):d.count?'召喚 '+d.count+' 隻骷髏兵':'友軍攻移速 ×'+d.haste+' · '+d.buff+' 秒'
+const heroSkill=d=>d.heal?'附近友軍回復 '+d.heal+' 生命':d.damage?'範圍傷害 '+d.damage+' · '+(d.stun?'暈眩 '+d.stun+' 秒':'緩速 '+pct(d.slow)+' · '+d.slowDuration+' 秒'):d.count?'召喚 '+d.count+' 隻骷髏兵':'友軍攻移速 ×'+d.haste+' · '+d.buff+' 秒'
 function counter(atk) {
   const group = (sign,title,cls) => {
     const list=Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => `<span>${armor[key]} ×${v}</span>`).join('')

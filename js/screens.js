@@ -63,7 +63,7 @@ export class Screens{
       const mode=(arg.events??(events==='開'))?{eventsInterval:EVENTS.interval}:{}
       if(map!=='plain')mode.map=map
       const enemy=Object.hasOwn(RACES,arg.enemy)?arg.enemy:red
-      if(!arg.teach&&(arg.heroes??(this.choices[5]==='開'))&&blue!=='elf'&&enemy!=='elf')mode.heroes=true
+      if(!arg.teach&&(arg.heroes??(this.choices[5]==='開')))mode.heroes=true
       this.ui.begin(blue,enemy,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
     }
   }

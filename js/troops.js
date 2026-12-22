@@ -3,6 +3,7 @@ import {UNITS,HEROES,elfUnits} from './data.js'
 import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
 import {AIR} from './models_death.js'
+import {FiyaSquad,fiyaReady} from './fiya.js'
 
 // 全部兵種的戰場設定。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
@@ -10,6 +11,7 @@ import {AIR} from './models_death.js'
 // sink：倒下後沉入地面的深度；跪著的兵種比較高，要沉得更深。
 // fly：飛行高度，倒下時會墜落到地面。
 const LOOKS={
+  fiya:{variant:'A',scale:.94*SIZE.fiya,walk:1.65,contact:.62,top:2.3},
   erin:{variant:'A',scale:.8*SIZE.erin,walk:1.5,contact:.62,top:2.48},
   mor:{variant:'A',scale:.8*SIZE.mor,walk:1.5,contact:.62,top:2.75},
   dancer:{variant:'A',scale:.78,walk:1.65,contact:.62,top:2.55},
@@ -69,6 +71,7 @@ class Squad {
       this.parts.push({src,mesh,n:0})
     })
   }
+  resize(scale){this.actor.group.scale.setScalar(scale)}
   add(x,y,z,clip,t,tint){
     if(this.count>=MAX)return
     const {group,update}=this.actor
@@ -121,9 +124,13 @@ export class Troops {
   add(e,fx,now,alpha,flash,deadFor=-1){
     const key=e.type+e.side
     let squad=this.squads.get(key)
-    if(!squad)this.squads.set(key,squad=new Squad(this.scene,e.type,e.side,this.shadows))
+    if(!squad||e.type==='fiya'&&squad.actor&&fiyaReady()){
+      squad?.parts.forEach(p=>this.scene.remove(p.mesh))
+      squad=e.type==='fiya'&&fiyaReady()?new FiyaSquad(this.scene,LOOKS.fiya,e.side,this.shadows):new Squad(this.scene,e.type,e.side,this.shadows)
+      this.squads.set(key,squad)
+    }
     const look=squad.look,d=UNITS[e.type]||HEROES[e.type],cd=d.cd
-    squad.actor.group.scale.setScalar(look.scale*this.scale*(e.boss?1.5:1))
+    squad.resize(look.scale*this.scale*(e.boss?1.5:1))
     const x=e.px+(e.x-e.px)*alpha+(look.back||0)*(e.side?1:-1),z=e.pz+(e.z-e.pz)*alpha
     let clip='idle',t=now+e.id*.37
     const floor=deck(this.map,x,z)
@@ -150,7 +157,7 @@ export class Troops {
         clip='hit';t=now-fx.hurtAt
       }
     }
-    squad.add(x,y,z,clip,t,flash?this.flash:this.plain)
+    squad.add(x,y,z,clip,t,flash?this.flash:this.plain,e.action?.target)
     return {x,z,floor}
   }
 }

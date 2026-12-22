@@ -136,5 +136,16 @@ export const HEROES = {
     skills:[
       {name:'寒霜新星',description:'範圍傷害與緩速',cd:16,contact:.8,duration:1.6,radius:2.6,damage:75,slow:.3,slowDuration:4,minTargets:2},
       {name:'亡者召集',description:'召喚三隻骷髏兵',cd:22,contact:.7,duration:1.4,count:3,spacing:.65,enemyRadius:7,minTargets:1}
+    ]},
+  // 菲雅站遠處射箭：普攻放箭後才飛出投射物；藤蔓箭落在 reach 內敵人最密的位置；
+  // front：登場落點在主城前方幾格，跳下來的動作才不會被城堡擋住。
+  // 森林治療要有 minTargets 位友軍（含自己）失血達 wounded 才施放。
+  fiya: {name:'翠影遊俠 菲雅',short:'菲雅',race:'elf',hp:1500,atk:'pierce',dmg:[95,125],proj:'arrow',
+    cd:2,range:5.4,speed:2.3,armor:'light',def:4,radius:.68,front:7,reward:25,
+    appear:60,revive:45,enter:1.5,attackContact:.62,attackDuration:1.65,death:2.5,
+    pressureDepth:0,pressureWeight:10,
+    skills:[
+      {name:'藤蔓箭',description:'遠處範圍傷害與緩速',cd:16,contact:1.05,duration:1.6,reach:6,radius:2.6,damage:110,slow:.4,slowDuration:3,minTargets:2},
+      {name:'森林治療',description:'治療附近友軍',cd:22,contact:.7,duration:1.4,radius:5,heal:160,wounded:45,minTargets:2}
     ]}
 }

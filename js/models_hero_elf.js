@@ -1,6 +1,6 @@
 // 菲雅。弓、手與飛箭使用同一套髖部座標，化葉時弓獨立落地。
 const {PI,sin,cos}=Math, sides=[-1,1]
-const skin=0xffc8a2,silver=0xfff9ef,shade=0xcac7c6,green=0x416630,deep=0x214831,
+const skin=0xffc8a2,silver=0xdde8fa,shade=0xc3d0e8,green=0x4d9440,deep=0x2a7042,
  lime=0x94b849,gold=0xf1bd59,cream=0xffe9bd,brown=0x70432b,dark=0x483026
 const leaf=[[-.5,0],[.04,1],[.5,0]],cut=[[-.5,.72],[-.22,1],[.27,1],[.5,.72]]
 export function fiya({T,hips,torso,head,form:F,bar:B,joint:J,cloth,tip,straight,rig,arms,hands,legs}){
@@ -14,10 +14,10 @@ export function fiya({T,hips,torso,head,form:F,bar:B,joint:J,cloth,tip,straight,
  Object.assign(rig,{hero:true,weapon,arrow,strings,fx,cape,knees,feet,skirts})
  head.position.set(0,.964,.024)
  F(head,skin,0,0,0,.321,.625,.295,10,[[-.5,.42,0,.26],[-.32,.81,0,.12],[-.08,1],[.29,1],[.5,.55]])
- F(head,shade,0,.017,-.139,.369,.584,.244,9,[[-.5,.53],[0,1],[.5,.81]])
+ F(head,shade,0,-.03,-.139,.366,.5,.238,9,[[-.5,.53],[0,1],[.5,.7]])
  F(head,silver,0,.252,-.039,.385,.36,.374,10,[[-.5,.95],[-.09,1],[.31,.74],[.5,.31]])
  F(head,silver,-.143,.213,.269,.114,.47,.084,6,[[-.5,0],[-.15,1],[.23,.87],[.5,.25]],-.98)
- F(head,0xede7de,.204,.22,.244,.094,.382,.082,5,leaf,.82)
+ F(head,0xccd8ee,.204,.22,.244,.094,.382,.082,5,leaf,.82)
  F(head,0xe19674,0,-.115,.299,.032,.046,.025,4,tip)
  for(const s of sides){
   F(head,skin,s*.406,.001,-.012,.083,.38,.072,6,tip,-s*1.12)
@@ -29,14 +29,14 @@ export function fiya({T,hips,torso,head,form:F,bar:B,joint:J,cloth,tip,straight,
   F(eyes,0x379547,s*.12,-.03,.308,.047,.109,.013,8,cut)
   B(eyes,0x143928,s*.118,-.021,.321,.027,.075,.009,0,6)
   B(shine,0xffffff,s*.12-.012,-.005,.332,.012,.025,.005)
-  B(eyes,dark,s*.139,.022,.304,.074,.017,.009,s*.14)
-  B(head,0x988977,s*.134,.068,.294,.068,.023,.013,s*.18)
-  B(head,0x993e32,s*.034,-.181,.286,.041,.018,.012,s*.39)
+  B(eyes,dark,s*.135,.041,.3,.08,.015,.009,-s*.1)
+  B(head,0x9aa3b5,s*.134,.094,.292,.062,.018,.013,-s*.16)
+  B(head,0xb4523f,s*.05,-.178,.284,.03,.014,.012,s*.62)
  }
- B(head,silver,0,-.181,.297,.043,.011,.006)
+ B(head,0xb4523f,0,-.19,.29,.04,.014,.012)
  for(let i=0;i<6;i++){
   const s=i%2?1:-1
-  F(braid,i%2?silver:0xe6e1da,s*.023,-.062-i*.098,-.093-i*.022,.121-i*.009,.244,.099,5,cut,s*.53)
+  F(braid,i%2?silver:0xc9d5eb,s*.023,-.062-i*.098,-.093-i*.022,.121-i*.009,.244,.099,5,cut,s*.53)
  }
  B(braid,green,0,-.638,-.219,.073,.062,.068,0,6)
  F(braid,silver,0,-.762,-.232,.083,.233,.073,5,[[-.5,0,0,-.6],[.09,1],[.5,.52]])
@@ -115,6 +115,8 @@ export function fiya({T,hips,torso,head,form:F,bar:B,joint:J,cloth,tip,straight,
   const a=i*PI/7,j=J(ring,sin(a),.032*sin(3*a),cos(a))
   j.rotation.y=a
   B(j,i%2?0x8deb54:0xd8ff87,0,0,0,.24,.031,.029,.082*cos(3*a))
+  // 藤芽隨技能光環一起長出，葉片則獨立盤旋上升。
+  F(j,i%2?green:lime,0,.112,.018,.036,.224,.024,4,leaf,.35*sin(a))
   const petal=J(fx);leaves.push(petal)
   F(petal,[green,lime,0xc4e765][i%3],0,0,0,.058,.217,.026,4,leaf)
  }
@@ -125,7 +127,8 @@ export function fiya({T,hips,torso,head,form:F,bar:B,joint:J,cloth,tip,straight,
  }
  rig.scatter=t=>{
   const S=(a,b)=>T.MathUtils.smoothstep(t,a,b),fade=S(.77,1.46),fall=S(1.49,2.12)
-  body.scale.setScalar(1-fade);body.position.y=.63*fade
+  // 旋成細長的葉流再散去，不會縮成小人。
+  body.scale.set(1-fade,1-fade**5,1-fade);body.position.y=.42*fade+.85*fade**5;body.rotation.y=2.4*fade
   weapon.rotation.z-=1.42*fall
   weapon.position.y-=.83*(1-cos(1.42*fall))
   weapon.scale.setScalar(1-S(2.16,2.48))

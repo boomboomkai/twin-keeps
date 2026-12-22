@@ -84,7 +84,7 @@ export class Sim {
       this.events.length=0
     }
     // 未開啟時不增加狀態欄位，保留既有模式的完整狀態雜湊。
-    if(this.mode?.heroes===true&&!this.mode.kind&&!this.races.includes('elf'))
+    if(this.mode?.heroes===true&&!this.mode.kind)
       this.heroes=this.races.map((race,side)=>{
         const type=Object.keys(H).find(k=>H[k].race===race)
         return {side,type,unit:null,at:H[type].appear}
@@ -384,7 +384,7 @@ export class Sim {
     for(const h of this.heroes){
       if(h.unit&&alive(h.unit)||this.time<h.at)continue
       const revived=!!h.unit,d=H[h.type],lane=this.heroLane(h.side,h.type),c=this.castles[h.side]
-      const u=this.spawn(h.side,h.type,c.x,c.z,lane)
+      const u=this.spawn(h.side,h.type,c.x+dir(h.side)*(d.front||0),c.z,lane)
       h.unit=u;h.at=Infinity
       this.heroAction(u,'enter',d.enter,d.enter)
       this.events.push({type:'heroEnter',entity:u,revived})
@@ -397,11 +397,28 @@ export class Sim {
   heroNear(u,radius,side){
     return this.units.filter(v=>v!==u&&v.side===side&&alive(v)&&distance2(u,v)<=radius**2)
   }
+  // 藤蔓箭的落點：射程內以每個地面敵人為圓心，取能罩住最多敵人的一個。
+  heroAim(u,k){
+    const enemies=this.heroNear(u,k.reach,1-u.side).filter(v=>!v.air)
+    let best=null,most=k.minTargets-1
+    for(const v of enemies){
+      const n=enemies.filter(w=>distance2(v,w)<=k.radius**2).length
+      if(n>most){most=n;best=v}
+    }
+    return best&&{x:best.x,z:best.z,r:k.radius}
+  }
   heroCast(u){
     const d=H[u.type]
     for(let i=0;i<d.skills.length;i++){
       if(this.time<u.skillReady[i])continue
       const k=d.skills[i]
+      if(u.type==='fiya'){
+        const spot=i===0?this.heroAim(u,k):null
+        if(i===0?!spot:[u,...this.heroNear(u,k.radius,u.side)].filter(v=>v.maxHp-v.hp>=k.wounded).length<k.minTargets)continue
+        u.skillReady[i]=this.time+k.cd
+        this.heroAction(u,'skill'+(i+1),k.contact,k.duration,spot)
+        return true
+      }
       const enemies=this.heroNear(u,k.enemyRadius??k.radius,1-u.side)
       const worthwhile=i===0?enemies.filter(v=>!v.air).length>=k.minTargets:
         u.type==='erin'?enemies.length>0&&this.heroNear(u,k.radius,u.side).filter(v=>this.time>=(v.hasteUntil||0)).length>=k.minTargets:
@@ -423,16 +440,23 @@ export class Sim {
       const d=H[u.type]
       if(a.clip==='attack'){
         // 接觸時確認距離；20 Hz 模擬在起手後 .65 秒處理 .62 秒的命中。
-        if(alive(a.target)&&distance2(u,a.target)<=(d.range+a.target.r)**2)this.strike(u,a.target,d)
+        if(d.proj){
+          // 弓已放弦，目標稍微走遠也照樣追擊。
+          if(alive(a.target))this.projectiles.push({a:u,t:a.target,d,type:d.proj,side:u.side,x:u.x,z:u.z,y:1.5,
+            tx:a.target.x,tz:a.target.z,start:Math.sqrt(distance2(u,a.target)),lob:false})
+        }else if(alive(a.target)&&distance2(u,a.target)<=(d.range+a.target.r)**2)this.strike(u,a.target,d)
         this.emit('heroImpact',u,a.target)
       }else if(a.clip.startsWith('skill')){
         const i=Number(a.clip.slice(-1))-1,k=d.skills[i]
         if(i===0){
-          for(const v of this.heroNear(u,k.radius,1-u.side))if(!v.air){
+          const list=k.reach?this.units.filter(v=>v.side!==u.side&&alive(v)&&distance2(v,a.target)<=k.radius**2):this.heroNear(u,k.radius,1-u.side)
+          for(const v of list)if(!v.air){
             this.hurt(v,damage(k.damage,d.atk,v.armor,v.def+v.aura))
             if(k.stun)v.stun=Math.max(v.stun,this.time+k.stun)
             if(k.slow){v.slow=Math.max(this.time<v.slowUntil?v.slow:0,k.slow);v.slowUntil=this.time+k.slowDuration}
           }
+        }else if(k.heal){
+          for(const v of [u,...this.heroNear(u,k.radius,u.side)])this.heal(u,v,k.heal)
         }else if(u.type==='erin'){
           for(const v of [u,...this.heroNear(u,k.radius,u.side)]){v.haste=k.haste;v.hasteUntil=this.time+k.buff}
         }else{

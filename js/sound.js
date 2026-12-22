@@ -4,13 +4,14 @@ import {SOUNDS} from './sound_list.js'
 
 const VOLUME=.75,VOICES=14
 const ATTACK={
-  erin:'hammer',mor:'orb',
+  erin:'hammer',mor:'orb',fiya:'longbow',
   dancer:'leafblade',windmaster:'leafblade',ranger:'longbow',starbow:'longbow',priestess:'moonwater',
   treant:'treant',unicorn:'unicorn',moonhorn:'unicorn',e_thorn:'thorn',
   footman:'sword',guardian:'sword',crusader:'hammer',paladin:'hammer',marksman:'musket',gunner:'gatling',mortar:'mortar',griffin:'bolt',
   zombie:'zombie',choker:'zombie',plague:'zombie',necro:'orb',highnecro:'orb',skeleton:'bone',vampire:'vampire',vamplord:'vampire',banshee:'wail',golem:'golem',
   k_tower:'crossbow',d_tower:'soulfire',k_cannon:'cannon'
 }
+const SKILL={erin:['holy_smash','war_drum'],mor:['frost_nova','summon_dead'],fiya:['thorn','heal']}
 const UNDEAD=new Set(['mor','zombie','choker','plague','necro','highnecro','skeleton','vampire','vamplord','banshee','golem'])
 // 音量，以及同一種音效最短要隔幾秒才能再響（人多時不會糊成一團）。
 const MIX={
@@ -93,11 +94,11 @@ export class Sound {
       else if(type==='chestTaken'||(type==='mineTaken'&&!e.side))this.play('chest_open')
       else if(type==='eventStart'&&e.id!=='chest')this.play(e.sound)
       else if(type==='heroEnter')this.play('hero_arrive',e)
-      else if(type==='heroSkill')this.play(skill===0?(e.type==='erin'?'holy_smash':'frost_nova'):(e.type==='erin'?'war_drum':'summon_dead'),e)
+      else if(type==='heroSkill')this.play(SKILL[e.type][skill],e)
       else if(type==='heroImpact'||type==='attack'&&!e.hero)this.play(ATTACK[e.type],e)
       else if(type==='spring'||type==='heal'&&UNITS[e.type])this.play('heal',e)
       else if(type==='blast')this.play('explosion',e)
-      else if(type==='death')this.play(elfUnits.has(e.type)?'death_elf':UNDEAD.has(e.type)?'death_undead':'death_kingdom',e)
+      else if(type==='death')this.play(elfUnits.has(e.type)||e.type==='fiya'?'death_elf':UNDEAD.has(e.type)?'death_undead':'death_kingdom',e)
       else if(type==='destroyed')e.type==='castle'?this.play('castle_fall'):this.play('collapse',e)
       else if(type==='spawn'){if(UNITS[e.type]?.summoned)this.play('raise',e)}
       else if(type==='hit'){if(e.type==='castle'&&!e.side&&e.hp>0)this.play('alarm')}
