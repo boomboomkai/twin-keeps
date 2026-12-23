@@ -17,13 +17,13 @@ export class AI {
     if (s.winner !== null) return
     if (this.round !== s.round) {
       this.round = s.round
-      this.next = [15, 1, 0][level]
+      this.next = [24, 14, 6][level]
       this.savings = 1 + Math.floor(s.random() * 3)
       this.economyFirst = s.random() < 0.5
       this.upgradeFirst = s.random() < 0.32
     }
     if (s.time < this.next) return
-    this.next = s.time + [18, 4, 1.25][level]
+    this.next = s.time + [26, 13, 7][level]
 
     const forest = s.races.includes('elf')
     const cards = RACES[s.races[side]].build
