@@ -3,7 +3,7 @@ import {UNITS,HEROES,elfUnits} from './data.js'
 import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
 import {AIR} from './models_death.js'
-import {FiyaSquad,fiyaReady} from './fiya.js'
+import {HeroSquad,heroReady} from './hero_model.js'
 
 // 全部兵種的戰場設定。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
@@ -12,8 +12,8 @@ import {FiyaSquad,fiyaReady} from './fiya.js'
 // fly：飛行高度，倒下時會墜落到地面。
 const LOOKS={
   fiya:{variant:'A',scale:.94*SIZE.fiya,walk:1.42,contact:.62,top:2.3},
-  erin:{variant:'A',scale:.8*SIZE.erin,walk:1.5,contact:.62,top:2.48},
-  mor:{variant:'A',scale:.8*SIZE.mor,walk:1.5,contact:.62,top:2.75},
+  erin:{variant:'A',scale:.94*SIZE.erin,walk:1.36,contact:.62,top:2.3},
+  mor:{variant:'A',scale:.94*SIZE.mor,walk:1.32,contact:.62,top:2.4},
   dancer:{variant:'A',scale:.78,walk:1.65,contact:.62,top:2.55},
   windmaster:{variant:'A',scale:.78*SIZE.windmaster,walk:1.65,contact:.62,top:2.65},
   ranger:{variant:'A',scale:.78,walk:1.5,contact:.62,top:2.55},
@@ -124,9 +124,9 @@ export class Troops {
   add(e,fx,now,alpha,flash,deadFor=-1){
     const key=e.type+e.side
     let squad=this.squads.get(key)
-    if(!squad||e.type==='fiya'&&squad.actor&&fiyaReady()){
+    if(!squad||squad.actor&&heroReady(e.type)){
       squad?.parts.forEach(p=>this.scene.remove(p.mesh))
-      squad=e.type==='fiya'&&fiyaReady()?new FiyaSquad(this.scene,LOOKS.fiya,e.side,this.shadows):new Squad(this.scene,e.type,e.side,this.shadows)
+      squad=heroReady(e.type)?new HeroSquad(e.type,this.scene,LOOKS[e.type],e.side,this.shadows):new Squad(this.scene,e.type,e.side,this.shadows)
       this.squads.set(key,squad)
     }
     const look=squad.look,d=UNITS[e.type]||HEROES[e.type],cd=d.cd

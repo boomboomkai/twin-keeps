@@ -5,7 +5,7 @@ import {UI} from './ui.js'
 import {RULES} from './data.js'
 import {Music,battleTrack} from './music.js'
 import {Sound} from './sound.js'
-import {loadFiya} from './fiya.js'
+import {loadHero} from './hero_model.js'
 import {showStudioSplash,studioAudio} from './splash.js'
 
 const flags=new URLSearchParams(location.search)
@@ -24,7 +24,7 @@ let bots=[], accumulator=0, round=0, danger=false
 function start(blue,red,level,teach=false,mode=null){
   ui.difficulty=level
   sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0],mode)
-  if(sim.heroes?.some(h=>h.type==='fiya'))loadFiya()
+  sim.heroes?.forEach(h=>loadHero(h.type))
   view.setMap(sim.map)
   bots=(auto?[0,1]:[1]).filter(side=>!side||!mode?.waves).map(side=>new AI(sim,side,level))
   round=0
