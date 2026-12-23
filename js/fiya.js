@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js'
 
-// 菲雅的 Blender 模型（art/fiya/fiya_anim.py 的 game 模式輸出）。
+// 菲雅的 Blender 模型（art/heroes/anim/run_game.sh 輸出）。
 // 有精靈英雄的對戰開始時才下載；還沒下載完就先用 models_hero_elf.js 的方塊版。
 let data=null,loading=null
 export const fiyaReady=()=>!!data
 export function loadFiya(){
   return loading||=(async()=>{
     const get=async name=>{
-      const r=await fetch(new URL('../models/'+name,import.meta.url))
+      const r=await fetch(new URL('../models/'+name+'?v=48',import.meta.url)) // 換模型時要改版號，避免瀏覽器混用新舊檔
       if(!r.ok)throw Error(name+' '+r.status)
       return r
     }
@@ -34,7 +34,7 @@ export function loadFiya(){
 
 const ss=(x,a,b)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
 const rnd=i=>{const x=Math.sin(i*127.1+3)*43758.5453;return x-Math.floor(x)}
-const LEAVES=40,FAR=99
+const LEAVES=40,FAR=99,FADE=.13 // FADE：換動作時的銜接秒數
 const dummy=new T.Object3D(),V=new T.Vector3(),W=new T.Vector3(),UP=new T.Vector3(0,1,0)
 const SCALE=new T.Matrix4().makeScale(4,4,4) // 頂點以 4 為單位壓成整數
 let kit=null
@@ -110,6 +110,9 @@ class Actor {
     this.trail=new T.Mesh(k.trail,glow(0xd8ff8a,.9))
     this.spark=new T.Mesh(k.spark,glow(0xb8f060,.55))
     this.group.add(this.leaves,this.vine,this.halo,this.rise,this.beam,this.trail,this.spark)
+    this.last=new Float32Array(meta.bones.length*12)
+    this.from=new Float32Array(meta.bones.length*12)
+    this.clip=''
     this.group.visible=false
     scene.add(this.group)
   }
@@ -120,19 +123,30 @@ class Actor {
     t=loop?t%L:Math.min(Math.max(0,t),L)
     const f=Math.min(n-1,t*meta.fps),a=Math.floor(f),b=Math.min(n-1,a+1),w=(f-a)*meta.scale,v=meta.scale-w
     const arrow=meta.bones.indexOf('arrow'),shot=clip==='attack'&&t>=.62 // 放弦後由戰場投射物接手
+    // 換動作時從上一個姿勢滑過來，避免突然跳格；瞬間移動或剛出現時直接播放。
+    const now=performance.now()/1000,G=this.group,fresh=!G.visible||!this.clip||Math.hypot(G.position.x-x,G.position.z-z)>1.5
+    if(clip!==this.clip){
+      this.from.set(this.last)
+      this.fadeAt=fresh||clip==='enter'?-9:now
+      this.clip=clip
+    }
+    const mix=ss(now-this.fadeAt,0,FADE),{last,from}=this
     this.bones.forEach((bone,i)=>{
       const e=bone.matrix.elements
       let p=((first+a)*NB+i)*12,q=((first+b)*NB+i)*12
       const hide=shot&&i===arrow?0:1
-      for(let c=0;c<4;c++)for(let r=0;r<3;r++)e[c*4+r]=(anim[p++]*v+anim[q++]*w)*hide
+      const own=i===arrow?1:mix // 箭會飛很遠，不參與銜接
+      for(let c=0,k=i*12;c<4;c++)for(let r=0;r<3;r++,k++){
+        const a=(anim[p++]*v+anim[q++]*w)*hide
+        e[c*4+r]=last[k]=own<1?from[k]+(a-from[k])*own:a
+      }
     })
-    const G=this.group
     G.visible=true
     G.position.set(x,y,z)
     G.scale.setScalar(scale)
     this.lit.color.copy(tint)
-    this.U.cut.value=clip!=='death'?-FAR:t>1.86?FAR:-.4+2.6*ss(t,.95,1.85)
-    this.U.cutBow.value=clip!=='death'?-FAR:t>2.36?FAR:-.4+.75*ss(t,1.8,2.35)
+    this.U.cut.value=clip!=='death'?-FAR:t>2.12?FAR:-.4+2.6*ss(t,1.3,2.1)
+    this.U.cutBow.value=clip!=='death'?-FAR:t>2.44?FAR:-.4+1.2*ss(t,1.95,2.42)
     this.fly(clip,t)
 
     const g=clip==='skill1'&&target?ss(t,1,1.2)*(1-ss(t,1.42,1.6)):0
@@ -171,7 +185,7 @@ class Actor {
     const active=clip==='enter'||clip==='skill2'||clip==='death'
     this.leaves.visible=active
     if(!active)return
-    const fall=(1-Math.min(1,t/.56)**2)*1.1
+    const fall=(1-Math.min(1,t/.5)**2)*1.5
     for(let i=0;i<LEAVES;i++){
       const h=rnd(i),g=rnd(i+99),w=rnd(i+300)
       let x=0,y=-9,z=0,s=0
@@ -182,7 +196,7 @@ class Actor {
         const q=t-.42-h*.35,l=q/.62
         if(q>0&&l<1){const c=g*6.3+q*3.4,R=.55+.5*w;x=Math.cos(c)*R;z=Math.sin(c)*R;y=.1+l*1.9*(.5+w*.6);s=.1*Math.sin(Math.PI*l)}
       }else{
-        const from=w*1.45,q=t-(.95+.9*(from+.2)/1.9+h*.06),l=q/(1.05-.25*g)
+        const from=w*1.45,q=t-(1.3+.8*(from+.2)/1.9+h*.06),l=q/(.95-.3*g)
         if(q>0&&l<1){const c=g*6.3;x=Math.cos(c)*.24+q*(.5+.5*h)+.12*Math.sin(q*6+h*6);z=Math.sin(c)*.22-q*.25+.1*Math.cos(q*5+g*6);y=from+q*(.35+.9*h)-q*q*.18;s=.1*Math.min(1,l*7)*(1-l**3)}
       }
       dummy.position.set(x,y,z)

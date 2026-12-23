@@ -11,7 +11,7 @@ import {FiyaSquad,fiyaReady} from './fiya.js'
 // sink：倒下後沉入地面的深度；跪著的兵種比較高，要沉得更深。
 // fly：飛行高度，倒下時會墜落到地面。
 const LOOKS={
-  fiya:{variant:'A',scale:.94*SIZE.fiya,walk:1.65,contact:.62,top:2.3},
+  fiya:{variant:'A',scale:.94*SIZE.fiya,walk:1.42,contact:.62,top:2.3},
   erin:{variant:'A',scale:.8*SIZE.erin,walk:1.5,contact:.62,top:2.48},
   mor:{variant:'A',scale:.8*SIZE.mor,walk:1.5,contact:.62,top:2.75},
   dancer:{variant:'A',scale:.78,walk:1.65,contact:.62,top:2.55},
