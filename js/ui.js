@@ -439,9 +439,14 @@ export class UI {
       if(wins)pips.setAttribute('aria-label',s.wins[i]+' 勝')
     }
   }
-  minimap(){
-    const c=$('mini').getContext('2d'),s=this.sim
-    const tall=this.view.tall,M=s.map
+  // 小地圖的地面、路和水：換地圖或轉方向才重畫。
+  chart(M,theme,tall){
+    const key=M.id+theme+tall
+    if(this.chartKey===key)return this.chartArt
+    this.chartKey=key
+    const art=this.chartArt=document.createElement('canvas')
+    art.width=$('mini').width;art.height=$('mini').height
+    const c=art.getContext('2d')
     c.setTransform(204/M.halfW,0,0,102/M.halfH,204,102)
     const [ground,road,water]=MINI[this.view.field.theme]
     c.fillStyle=ground
@@ -457,15 +462,31 @@ export class UI {
       for(let x=-M.castleX;x<=M.castleX;x++)c.lineTo(x,laneAt(M,i,x))
       c.stroke()
     })
-    for(const [group,r] of [[s.buildings,1.35],[s.units,tall?1.32:.82],[s.castles,tall?3.4:2.7]])for(const e of group){
-      c.fillStyle=tall?(e.side?'#ff533e':'#45daff'):e.side?'#ff7359':'#69caff'
-      c.strokeStyle='#282630'
-      c.lineWidth=tall?.68:.42
+    return art
+  }
+  minimap(){
+    const c=$('mini').getContext('2d'),s=this.sim
+    const tall=this.view.tall,M=s.map
+    c.setTransform(1,0,0,1,0,0)
+    c.drawImage(this.chart(M,this.view.field.theme,tall),0,0)
+    c.setTransform(204/M.halfW,0,0,102/M.halfH,204,102)
+    c.strokeStyle='#282630'
+    c.lineWidth=tall?.68:.42
+    const color=side=>tall?(side?'#ff533e':'#45daff'):side?'#ff7359':'#69caff'
+    const boxes=(list,r)=>{for(const e of list){
+      c.fillStyle=color(e.side)
+      c.fillRect(e.x-r,e.z-r,2*r,2*r);c.strokeRect(e.x-r,e.z-r,2*r,2*r)
+    }}
+    boxes(s.buildings,1.35)
+    // 兵同隊一次畫完，人多時也很快。
+    const r=tall?1.32:.82
+    for(const side of [0,1]){
       c.beginPath()
-      if(group===s.units)c.arc(e.x,e.z,r,0,Math.PI*2)
-      else c.rect(e.x-r,e.z-r,2*r,2*r)
+      for(const e of s.units)if(e.side===side){c.moveTo(e.x+r,e.z);c.arc(e.x,e.z,r,0,Math.PI*2)}
+      c.fillStyle=color(side)
       c.fill();c.stroke()
     }
+    boxes(s.castles,tall?3.4:2.7)
     if(s.mine){
       c.fillStyle=['#45daff','#ff533e'][s.mine.owner]??'#bfc2c8'
       c.beginPath();c.arc(0,0,3,0,2*Math.PI);c.fill()

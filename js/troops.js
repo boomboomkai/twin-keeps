@@ -4,7 +4,7 @@ import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
 import {AIR} from './models_death.js'
 import {HeroSquad,heroReady} from './hero_model.js'
-import {UnitSquad,unitReady,unitMeta,loadUnit} from './unit_model.js'
+import {UnitSquad,unitReady,unitMeta,loadUnit,loadCrowd} from './unit_model.js'
 
 // 全部兵種的戰場設定。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
@@ -129,7 +129,7 @@ class Remade {
   resize(scale){this.scale=scale}
   add(x,y,z,clip,t,tint,target,id,now){this.model.add(id,x,y,z,this.turn,this.scale,clip,t,tint,now)}
   reset(){this.model.reset()}
-  upload(low){this.model.low=low;this.model.upload()}
+  upload(low,crowd){this.model.low=low;this.model.crowd=crowd;this.model.upload()}
 }
 
 // 開戰時先下載雙方會用到的兵種；精簡版優先，電腦再補近看用的完整版。
@@ -137,7 +137,8 @@ export function loadTroops(races,phone){
   const kinds=new Set(),visit=key=>{const b=BUILDINGS[key];if(b.unit)kinds.add(b.unit);b.upg?.forEach(visit)}
   for(const race of races){RACES[race].build.forEach(visit);if(race==='undead')kinds.add('skeleton')}
   const all=full=>Promise.all([...kinds].map(k=>loadUnit(k,{full})))
-  return all(false).then(()=>phone||all(true))
+  // 人海版等其他都好了再補，不影響開場速度。
+  return all(false).then(()=>phone||all(true)).then(()=>{for(const k of kinds)loadCrowd(k)})
 }
 
 export class Troops {
@@ -156,12 +157,15 @@ export class Troops {
       {half:.55*k,low:UNITS[kind].air?1.2:0,high:(UNITS[kind].air?3.4:1.9)*k}
   }
   reset(){for(const q of this.squads.values()){if(q.reset)q.reset();else{q.count=0;for(const p of q.parts)p.n=0}}}
-  upload(){
+  // tall：一個兵在畫面上大約多高（像素）。
+  upload(tall=0){
     // 人多時全體換精簡模型，人少再換回來；中間留空檔避免來回跳。
     let n=0
     for(const q of this.squads.values())n+=q.count
     this.crowd=n>(this.crowd?12:18)
-    for(const q of this.squads.values())q.upload(!this.shadows||this.crowd)
+    // 再多就換人海版；鏡頭拉近、看得清楚臉的時候不換。
+    this.horde=n>(this.horde?45:60)&&tall<(this.horde?78:70)
+    for(const q of this.squads.values())q.upload(!this.shadows||this.crowd,this.horde)
   }
   // 走路倍速：讓腳步長度對上移動速度，腳才不會滑。
   pace(kind,speed,look){const m=unitMeta(kind),L=m.len.walk;return Math.min(speed*L/(m.stride*look.scale*this.scale),L/look.cycle)}

@@ -395,7 +395,7 @@ export class Scenery{
     }
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    this.group.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.62,depthWrite:false,side:T.DoubleSide})))
+    this.group.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.62,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})))
   }
   // 建地上的矮花草：蓋了建築或正在選空地時就收起來。
   clutter(){

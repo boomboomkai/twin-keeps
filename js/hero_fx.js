@@ -20,7 +20,7 @@ function props(){
     ring:new T.RingGeometry(.93,1,56),beam:new T.CylinderGeometry(.95,1.05,1.7,32,1,true),
     trail:new T.CylinderGeometry(.004,.035,1.1,6,1,true),spark:new T.IcosahedronGeometry(.06,1)}
 }
-const glow=(color,opacity=1)=>new T.MeshBasicMaterial({color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
+const glow=(color,opacity=1)=>new T.MeshBasicMaterial({color,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
 
 
 class Fiya {
@@ -201,7 +201,7 @@ class Erin extends Caster {
     g.setAttribute('position',new T.BufferAttribute(new Float32Array(TRAIL*6),3))
     g.setAttribute('color',new T.BufferAttribute(new Float32Array(TRAIL*6),3))
     g.setIndex(Array.from({length:TRAIL-1},(_,i)=>[i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2]).flat())
-    this.trail=this.mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
+    this.trail=this.mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}))
     this.trail.frustumCulled=false
   }
   update(clip,t){

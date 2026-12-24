@@ -23,7 +23,7 @@ export class Glow {
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('color',new T.Float32BufferAttribute(col,3))
     const m=new T.InstancedMesh(g,new T.MeshBasicMaterial({vertexColors:true,blending:T.AdditiveBlending,transparent:true,
-      depthWrite:false,depthTest:ground,fog:false,side:T.DoubleSide,toneMapped:false}),count)
+      depthWrite:false,depthTest:ground,fog:false,side:T.DoubleSide,forceSinglePass:true,toneMapped:false}),count)
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     m.setColorAt(0,this.c)
     m.frustumCulled=false

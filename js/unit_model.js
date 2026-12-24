@@ -40,6 +40,14 @@ export async function loadUnit(kind,{full=false,base=HOME}={}){
   const d=loaded[kind]
   if(full&&d)await (d.fetching||=get(kind+'_full.bin',base).then(unzip).then(bin=>{d.full=build(bin,d.meta.parts)}).catch(()=>{d.fetching=null}))
 }
+// 人海版：一千多面，畫面上兵很多、每個都很小時才用。檔頭四個位元組是零件表的長度。
+export async function loadCrowd(kind,{base=HOME}={}){
+  const d=loaded[kind]
+  if(d&&!d.far)await (d.farming||=get(kind+'_far.bin',base).then(unzip).then(bin=>{
+    const n=new DataView(bin).getUint32(0,true),table=JSON.parse(new TextDecoder().decode(new Uint8Array(bin,4,n))),at=4+n
+    d.far=build(bin,table.map(p=>p&&{...p,v:p.v+at,i:p.i+at}),true)
+  }).catch(()=>{d.farming=null}))
+}
 async function load(kind,base){
     const [meta,bin]=await Promise.all([get(kind+'.json',base).then(r=>r.json()),get(kind+'.bin',base).then(unzip)])
     const low=build(bin,meta.lod,true),shade=build(bin,meta.shade,true)[0]
@@ -87,11 +95,11 @@ export class UnitSquad{
   constructor(kind,scene,side,{shadows=false,max=300}={}){
     const {meta,low,shade,tex}=this.data=loaded[kind]
     this.max=max;this.side=side;this.count=0;this.scene=scene;this.state=new Map();this.tick=0
-    this.low=true // 近看用完整模型、人多或手機用精簡模型，兩套共用站位與姿勢資料
+    this.low=true // 近看用完整模型、人多或手機用精簡模型、人海再換更輕的，共用站位與姿勢資料
     const U={boneTex:{value:tex},unit:{value:meta.unit},edgeColor:{value:new T.Color(...meta.death.edge)}}
     this.lit=patch(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),U,'lit')
     this.flat=patch(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}),U,'lit',true)
-    this.clear=patch(new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}),U,'fx')
+    this.clear=patch(new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}),U,'fx')
     // 兩層：身體每個人都畫；攻擊、倒下才出現的特效只畫正在做那些動作的人。
     this.layers=[0,1].map(()=>{
       const layer={count:0,sets:[],pose:new T.InstancedBufferAttribute(new Float32Array(max*4),4),cut:new T.InstancedBufferAttribute(new Float32Array(max*2),2),
@@ -144,10 +152,10 @@ export class UnitSquad{
   }
   reset(){this.count=0;for(const l of this.layers)l.count=0;if(++this.tick%240===0)for(const [k,s] of this.state)if(s.seen<this.tick-5)this.state.delete(k)}
   upload(){
-    const low=this.low||!this.data.full
-    if(!low&&!this.layers[0].sets[0])this.fill(0,this.data.full)
+    const set=this.crowd&&this.data.far?2:this.low||!this.data.full?1:0
+    if(!this.layers[0].sets[set])this.fill(set,set?this.data.far:this.data.full)
     for(const l of this.layers){
-      l.sets.forEach((set,k)=>set.forEach(m=>{m.count=l.count;m.visible=l.count>0&&k===+low}))
+      l.sets.forEach((list,k)=>list.forEach(m=>{m.count=l.count;m.visible=l.count>0&&k===set}))
       if(l.count)for(const a of [l.pose,l.cut,l.matrix,l.tint]){a.clearUpdateRanges();a.addUpdateRange(0,l.count*a.itemSize);a.needsUpdate=true}
     }
     if(this.shade)this.shade.visible=this.count>0

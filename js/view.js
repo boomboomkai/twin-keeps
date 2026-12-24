@@ -16,7 +16,7 @@ const gold = 0xffc458, wood = 0x804528
 class Parts {
   constructor(scene, fixed) {
     this.tmp = new T.Object3D()
-    this.tint = new T.Color()
+    this.tints = new Map() // 顏色換算過一次就記住
     this.meshes = {}
     const lit = new T.MeshLambertMaterial()
     const flat = new T.MeshBasicMaterial()
@@ -47,7 +47,9 @@ class Parts {
     o.scale.set(w,h,d)
     o.updateMatrix()
     mesh.setMatrixAt(mesh.count,o.matrix)
-    mesh.setColorAt(mesh.count++,this.tint.setHex(c))
+    let tint=this.tints.get(c)
+    if(!tint)this.tints.set(c,tint=new T.Color(c))
+    mesh.setColorAt(mesh.count++,tint)
   }
   upload() {
     for(const mesh of Object.values(this.meshes)) {
@@ -104,6 +106,9 @@ export class View {
     this.glow=new Glow(this.scene)
     this.troops=new Troops(this.scene,!this.low)
     this.houses=new Houses(this.scene,!this.low)
+    this.seen=new T.Frustum()
+    this.lens=new T.Matrix4()
+    this.ball=new T.Sphere(new T.Vector3(),4)
     this.ruins=[]
     this.paid=[-9,-9]
     this.time=0
@@ -499,11 +504,17 @@ export class View {
     // 直向時 x 是景深，取遠端地面交點以外的保守範圍。
     const extent=this.tall?this.distance*.85+8:this.distance*this.camera.aspect*.53+4
     for(const e of s.buildings)if(Math.abs(e.x-this.x)<extent)this.house(e,alpha)
-    for(const e of s.units)if(Math.abs(e.x-this.x)<extent)this.person(e,alpha)
+    // 只畫鏡頭裡的兵。留一圈邊，影子和大體型才不會在畫面邊緣突然消失。
+    this.camera.updateMatrixWorld()
+    const seen=this.seen.setFromProjectionMatrix(this.lens.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse)),ball=this.ball
+    for(const e of s.units){
+      ball.center.set(e.x,e.air?2.5:1.2,e.z)
+      if(seen.intersectsSphere(ball))this.person(e,alpha)
+    }
     for(let i=this.dead.length-1;i>=0;i--){
       const {e,end,duration}=this.dead[i]
       if(end<this.time)this.dead.splice(i,1)
-      else this.person(e,1,Math.max(0,duration-(end-this.time)))
+      else if(seen.intersectsSphere((ball.center.set(e.x,1.2,e.z),ball)))this.person(e,1,Math.max(0,duration-(end-this.time)))
     }
     for(let i=this.ruins.length-1;i>=0;i--){
       const {e,end}=this.ruins[i]
@@ -552,7 +563,7 @@ export class View {
     this.feel.draw(p,real,this.glow)
     this.parts.upload()
     this.glow.upload()
-    this.troops.upload()
+    this.troops.upload(this.h/(2*Math.tan(T.MathUtils.degToRad(this.camera.fov/2))*this.distance)*1.9*this.troops.scale)
     this.houses.upload()
     this.renderer.info.reset()
     this.renderer.render(this.scene,this.feel.camera(this.camera,this.renderCamera))
