@@ -43,7 +43,7 @@ const LOOKS={
   golem:{variant:'A',scale:.86*SIZE.golem,walk:1.25,contact:.62,top:2.35,back:.85,sink:1.4}
 }
 // 重製模型（unit_model.js）的大小與站位；沒列的用預設值。高度、步幅和死亡長度直接讀模型檔。
-const NEW={scale:.92,cycle:.58} // cycle：走一輪最快的秒數，太快會像在抖腳
+const NEW={scale:.92,cycle:.58,contact:.62} // contact：動作做到第幾秒打中，漏了會讓攻擊變成無效姿勢；cycle：走一輪最快的秒數，太快會像在抖腳
 const LOOKS2={
   griffin:{scale:.82},unicorn:{scale:.86,back:.45,cycle:.5},moonhorn:{scale:.86,back:.5,cycle:.54},
   crusader:{back:.3},paladin:{back:.35},vampire:{back:.2},vamplord:{back:.25},

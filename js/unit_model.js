@@ -131,7 +131,7 @@ export class UnitSquad{
     if(this.count>=this.max)return
     this.count++
     const {meta}=this.data
-    if(!meta.clips[clip])clip='idle'
+    if(!meta.clips[clip]||!Number.isFinite(t)){clip='idle';t=0} // 無效時間在 iPhone 會畫成最後一格（倒下）
     const [first,n]=meta.clips[clip],L=meta.len[clip],loop=clip==='idle'||clip==='walk'
     t=loop?(t%L+L)%L:Math.min(Math.max(0,t),L)
     const row=first+Math.min(n-1,t*meta.fps)
