@@ -32,8 +32,8 @@ export const CAMPAIGN=[
   ['濃霧谷','kingdom','普通','遠程射程降至七成，最低 1.5',{rangeFactor:.7,minRange:1.5},'最多蓋兩種兵營',s=>s.types<=2],
   ['血月之夜','undead','普通','雙方士兵傷害提高三成',{damageFactor:1.3},'不用緊急救援',noRescue],
   ['黃金商路','kingdom','普通','每 45 秒發生一次戰場事件',{eventsInterval:45},'搶到 2 個寶箱',s=>s.chests>=2],
-  ['孤立無援','undead','困難','禁用救援、防禦塔和特殊建築',{noRescue:true,allowed:[army,army]},'8 分鐘內獲勝',s=>s.duration<=480],
-  ['永夜之王','undead','困難','敵城血量一倍半，已有兩座荒墳。我方 800 金',{startGold:[800],castleHpFactor:[1,1.5],prebuilt:[[],[{key:'d_zombie',x:25.5,z:-12},{key:'d_zombie',x:25.5,z:12}]],boss:true},'不用緊急救援',noRescue]
+  ['孤立無援','undead','困難','禁用救援、防禦塔和特殊建築。我方 650 金',{startGold:[650],noRescue:true,allowed:[army,army]},'8 分鐘內獲勝',s=>s.duration<=480],
+  ['永夜之王','undead','困難','敵城血量一倍半，已有兩座荒墳。我方 1300 金',{startGold:[1300],castleHpFactor:[1,1.5],prebuilt:[[],[{key:'d_zombie',x:25.5,z:-12},{key:'d_zombie',x:25.5,z:12}]],boss:true},'不用緊急救援',noRescue]
 ].map(([name,enemy,difficulty,rule,options,goal,challenge],i)=>({
   name,enemy,difficulty,rule,goals:['過關','主城血量至少六成',goal],challenge,
   mode:{kind:'campaign',level:i+1,winsNeeded:1,...options}

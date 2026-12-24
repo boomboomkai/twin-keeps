@@ -136,7 +136,7 @@ export class View {
       if(!tall||!this.tall){
         this.placing=false
         this.restore=null
-      }else if(this.restore)this.restore.distance*=fit/this.fit
+      }
       this.troops.scale=tall?1.2:1
       document.documentElement.classList.toggle('tall',tall)
       document.documentElement.classList.toggle('wide',!!wide&&!tall)
@@ -187,22 +187,20 @@ export class View {
     this.small=undefined
     this.resize()
   }
+  // 建造時鏡頭遠近不變；空地不在畫面裡才平移過去，蓋完或取消再移回原處。
   frameBuild(dt) {
-    const wide=this.map.wide
-    const plain=!this.tall&&!wide
     if(this.building!==this.placing){
       this.placing=this.building
-      // 橫式兩路地圖平常不動鏡頭；看不到空地時才移回我方，蓋完再移回來。
-      if(this.placing&&(!plain||!this.seesLand()))this.restore??={distance:this.distance,x:this.x,z:this.z}
+      this.goal=null
+      if(this.placing&&!this.seesLand())this.restore??={x:this.x,z:this.z}
     }
     const saved=this.restore
     if(!saved||this.touching)return
-    const width=2*Math.max(...this.map.rows.map(Math.abs))+4
-    const target=this.placing&&plain?{distance:saved.distance,x:-20,z:0}:this.placing&&!this.tall?this.frameWide():this.placing?{distance:Math.max(saved.distance,this.fit*width/(this.map.wide?34:27)+5.5),x:-25,z:0}:saved
+    if(this.placing&&(!this.goal||this.goal.tiles!==this.tiles))this.goal=this.findLand()
+    const target=this.placing?this.goal:saved
     const k=this.feel.reduced?1:1-Math.exp(-24*dt)
     let done=true
-    for(const key of ['distance','x','z']){
-      if((this.sheet||saved.panned)&&key!=='distance')continue
+    if(!this.sheet&&!saved.panned)for(const key of ['x','z']){
       this[key]+=(target[key]-this[key])*k
       if(Math.abs(target[key]-this[key])<.01)this[key]=target[key]
       else done=false
@@ -211,31 +209,32 @@ export class View {
     else this.place()
     if(done&&!this.placing)this.restore=null
   }
-  seesLand(){
+  // 沒被介面擋住、點得到的空地有幾塊；教學指定的空地一定要看得到。
+  countLand(boxes=this.panels()){
     let n=0
     for(const t of this.sim.slots){
       if(t.side||t.building)continue
       const p=this.project(t.x,t.z)
-      if(p.x>0&&p.x<this.w&&p.y>this.h*.16&&p.y<this.h*.78&&++n>=6)return true
+      if(p.x>10&&p.x<this.w-10&&p.y>10&&p.y<this.h-10&&!boxes.some(b=>p.x>b.left-6&&p.x<b.right+6&&p.y>b.top-6&&p.y<b.bottom+6))n+=this.tiles?.includes(t)?100:1
     }
-    return false
+    return n
   }
-  // 橫式三岔地圖：六排建地要全部落在上方資訊列與下方卡片之間。
-  frameWide(){
-    const box=q=>document.querySelector(q)?.getBoundingClientRect()
-    const top=box('header')?.bottom||0,bottom=box('#deck')?.top||this.h
-    const key=[this.w,this.h,Math.round(top),Math.round(bottom)].join()
-    if(this.wideKey===key)return this.wideView
-    const tan=Math.tan(T.MathUtils.degToRad(this.camera.fov/2)),edge=Math.max(...this.map.rows.map(Math.abs))+1.6
-    const y=(z,d)=>{const v=z*.74/d,depth=1-z*.673/d;return this.h/2*(1+v/depth/tan)}
-    let distance=30,z=0
-    for(;distance<this.far;distance+=.5){
-      // 先讓最下排貼齊卡片上緣，再看最上排有沒有露出來。
-      for(z=0;z<16&&y(edge-z,distance)>bottom-4;)z+=.25
-      if(z<16&&y(-edge-z,distance)>top+4)break
+  panels(){
+    if(typeof document==='undefined')return []
+    return ['header','#deck','#placement','#mini','#home','#front','#rescue'].map(q=>document.querySelector(q)?.getBoundingClientRect()).filter(b=>b?.width)
+  }
+  seesLand(){return this.countLand()>=(this.tiles?this.tiles.length*100:6)}
+  // 用現在的遠近試各個位置，挑看得到最多空地、又離現在最近的。
+  findLand(){
+    const {x,z}=this,boxes=this.panels(),M=this.map
+    let best=-1,goal
+    for(let a=3-M.halfW;a<=0;a+=3)for(let b=-18;b<=18;b+=3){
+      this.x=a;this.z=b;this.place()
+      const score=this.countLand(boxes)-.06*Math.hypot(this.x-x,this.z-z)
+      if(score>best||!goal){best=score;goal={x:this.x,z:this.z,tiles:this.tiles}}
     }
-    this.wideKey=key
-    return this.wideView={distance,x:-22,z}
+    this.x=x;this.z=z;this.place()
+    return goal
   }
   focusSheet() {
     this.jump(this.sheet.x-this.distance*.26,this.sheet.z)
@@ -249,7 +248,7 @@ export class View {
   }
   place() {
     const M=this.map
-    const d=this.distance, dx=this.tall?Math.max(0,M.halfW-d*.15):Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(!this.tall&&this.restore?16:0,M.halfH-d*(this.tall?.34*this.camera.aspect:.35))
+    const d=this.distance, dx=this.tall?Math.max(0,M.halfW-d*.15):Math.max(0,M.halfW-d*(this.small?.36:this.h<=610?.235:.32)*this.camera.aspect), dz=Math.max(!this.tall&&(this.restore||this.building)?16:0,M.halfH-d*(this.tall?.34*this.camera.aspect:.35))
     this.x=clamp(this.x,this.tall&&this.sheet?-M.halfW-d*.22:-dx,dx)
     this.z=clamp(this.z,-dz,dz)
     const x=this.x+Math.sin(this.time*130)*this.shake
