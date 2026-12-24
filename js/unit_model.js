@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js'
 
 // 兵種的 Blender 模型（art/units/urun.py 輸出）：動作先烘成矩陣貼圖，同種士兵一次畫完，姿勢由顯示卡計算。
-const VERSION=2 // 換模型檔時加一，避免瀏覽器混用新舊檔
+const VERSION=3 // 換模型檔時加一，避免瀏覽器混用新舊檔
 const FADE=.12, FAR=99
 const ss=(x,a,b)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
 const loaded={},loading={}

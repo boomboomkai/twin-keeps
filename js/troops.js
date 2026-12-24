@@ -45,7 +45,7 @@ const LOOKS={
 // 重製模型（unit_model.js）的大小與站位；沒列的用預設值。高度、步幅和死亡長度直接讀模型檔。
 const NEW={scale:.92,cycle:.58} // cycle：走一輪最快的秒數，太快會像在抖腳
 const LOOKS2={
-  griffin:{scale:.82},unicorn:{scale:.86,back:.45},moonhorn:{scale:.86,back:.5},
+  griffin:{scale:.82},unicorn:{scale:.86,back:.45,cycle:.5},moonhorn:{scale:.86,back:.5,cycle:.54},
   crusader:{back:.3},paladin:{back:.35},vampire:{back:.2},vamplord:{back:.25},
   priestess:{cycle:.44},plague:{back:.55},golem:{back:.8},treant:{scale:.88,back:.85}
 }
@@ -160,7 +160,7 @@ export class Troops {
     // 人多時全體換精簡模型，人少再換回來；中間留空檔避免來回跳。
     let n=0
     for(const q of this.squads.values())n+=q.count
-    this.crowd=n>(this.crowd?18:26)
+    this.crowd=n>(this.crowd?12:18)
     for(const q of this.squads.values())q.upload(!this.shadows||this.crowd)
   }
   // 走路倍速：讓腳步長度對上移動速度，腳才不會滑。
