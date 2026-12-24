@@ -1,4 +1,5 @@
-import {MAPS} from './maps.js'
+import {MAPS,laneAt} from './maps.js'
+import {MINI} from './scenery.js'
 import {RACES,HEROES} from './data.js'
 
 // 首頁與「對戰準備」頁。choices 依序是：我方、敵方、難度、事件、地圖、英雄。
@@ -8,15 +9,16 @@ const looks={kingdom:['castle_k','crusader'],undead:['castle_u','vampire'],elf:[
 const key='twin-keeps-setup'
 const pick=(name,cls,team)=>`<img class="${cls}" src="ui/m/${name}_${team}.webp" alt="" draggable="false">`
 const pair=(race,team)=>pick(looks[race][0],'fort',team)+pick(looks[race][1],'hero',team)
-const roads={
-  plain:'<path d="M12 40 32 18H88L108 40 88 62H32Z"/>',
-  fork:'<path d="M12 40 30 14H90L108 40 90 66H30ZM12 40H108"/>',
-  mine:'<path d="M12 40 32 18H88L108 40 88 62H32Z"/>'
-}
-const chart=id=>`<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" fill="#6f9c45"/><path d="M57-2Q64 20 59 40T62 82" fill="none" stroke="#49b6cf" stroke-width="9"/>
-  <g fill="none" stroke="#e9c27c" stroke-width="7" stroke-linejoin="round">${roads[id]}</g>
-  ${id==='mine'?'<path d="m60 8 9 10-9 11-9-11Z" fill="#ffd447" stroke="#7a3c08" stroke-width="2.5"/>':''}
+// 地圖小圖直接照戰場的路線畫，顏色跟著場景。
+const chart=m=>{
+  const [ground,road,water]=MINI[m.theme],X=x=>(60+x*1.17).toFixed(1),Z=z=>(40+z*1.95).toFixed(1)
+  const roads=m.laneZ.map((_,i)=>'M'+Array.from({length:42},(_,k)=>{const x=k*2-41;return X(x)+' '+Z(laneAt(m,i,x))}).join('L')).join('')
+  return `<svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" fill="${ground}"/><path d="M57-2Q64 20 59 40T62 82" fill="none" stroke="${water}" stroke-width="9"/>
+  ${m.lake?`<ellipse cx="60" cy="40" rx="${m.lake[0]*1.17}" ry="${m.lake[1]*1.95}" fill="${water}"/>`:''}
+  <path d="${roads}" fill="none" stroke="#3b1c0a" stroke-opacity=".35" stroke-width="9.5" stroke-linejoin="round"/><path d="${roads}" fill="none" stroke="${road}" stroke-width="7" stroke-linejoin="round"/>
+  ${m.features.mine?'<path d="m60 28 10 12-10 12-10-12Z" fill="#ffd447" stroke="#7a3c08" stroke-width="2.5"/>':''}
   <circle cx="12" cy="40" r="8" fill="#2f7be0" stroke="#fff2c4" stroke-width="2"/><circle cx="108" cy="40" r="8" fill="#d8323b" stroke="#fff2c4" stroke-width="2"/></svg>`
+}
 
 export function raceCards(team,chosen,choose){
   const row=document.createElement('div')
@@ -112,7 +114,7 @@ export class Menu{
       this.field('我方陣營','mine',raceCards('blue',c[0],r=>this.set(0,r))),
       this.field('敵方陣營','foe',raceCards('red',c[1],r=>this.set(1,r))),
       this.field('難度','level',this.group('segments',levels.map(l=>[l,l]),2)),
-      this.field('地圖','maps',this.group('charts',MAPS.map(m=>[m.id,chart(m.id)+'<b>'+m.name+'</b>',m.name+(m.description?'，'+m.description:'')]),4)),
+      this.field('地圖','maps',this.group('charts',MAPS.map(m=>[m.id,chart(m)+'<b>'+m.name+'</b>',m.name+(m.description?'，'+m.description:'')]),4)),
       switches)
   }
   // 首頁三張模式卡；對戰卡畫出上次選的兩個陣營。

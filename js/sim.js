@@ -1,4 +1,4 @@
-import {mapFor,nearestLane,routes} from './maps.js'
+import {mapFor,nearestLane,routes,laneAt} from './maps.js'
 import {allowed,EVENTS,eventDraw,wavePlan,reach as effectiveRange} from './modes.js'
 import {resetStats,stats} from './records.js'
 import {RULES as R, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF, HEROES as H} from './data.js'
@@ -15,7 +15,7 @@ export function damage(roll,atk,armor,def) {
 const dir = side => side ? -1 : 1
 const distance2 = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2
 const cell = (x,z) => Math.floor(x/5)+32*Math.floor(z/5)
-const laneZ = (M,x,lane) => M.laneZ[lane]*Math.min(1,Math.max(0,(M.castleX-Math.abs(x))/(M.castleX-M.convergeX)))
+const laneZ = (M,x,lane) => laneAt(M,lane,x)
 const canHit = (a,b) => !b.air || (!a.noAir && (a.air || a.range>1))
 const unitData = type => U[type] || H[type]
 function alive(a){return a.hp>0}
@@ -63,9 +63,8 @@ export class Sim {
     this.grid=new Map()
     this.slots=[]
     this.castles=[0,1].map(side=>{
-      for(const x of M.columns) for(const z of M.rows){
-        this.slots.push({side,x:-dir(side)*x,z,building:null})
-      }
+      const spots=M.slots||M.columns.flatMap(x=>M.rows.map(z=>[x,z]))
+      for(const [x,z] of spots)this.slots.push({side,x:-dir(side)*x,z,building:null})
       return this.entity(side,'castle',-dir(side)*M.castleX,0,R.castleHp,2.4)
     })
     if(this.mode){
@@ -198,7 +197,7 @@ export class Sim {
       !RACES[this.races[side]].build.includes(key) || this.gold[side]<B[key].cost) return false
     if(key==='chest' && this.buildings.filter(b=>b.side===side && b.type===key && alive(b)).length>=R.chestMax)return false
     const b=this.entity(side,key,slot.x,slot.z,B[key].hp,1.35)
-    Object.assign(b,{slot,spent:0,lane:nearestLane(this.map,slot.z)})
+    Object.assign(b,{slot,spent:0,lane:nearestLane(this.map,slot.z,slot.x)})
     this.buildings.push(slot.building=b)
     return this.construct(b,key)
   }
@@ -221,7 +220,7 @@ export class Sim {
     this.events.push({type:'rescue',entity:this.castles[side],side})
     return true
   }
-  spawn(side,type,x,z,lane=nearestLane(this.map,z)){
+  spawn(side,type,x,z,lane=nearestLane(this.map,z,x)){
     const d=unitData(type)
     const u=this.entity(side,type,x,z,d.hp,H[type]?.radius??(type==='golem'?.58:type==='skeleton'?.34:.5))
     Object.assign(u,{lane,armor:d.armor,def:d.def,air:!!d.air,target:null,
@@ -347,7 +346,7 @@ export class Sim {
     if(d.kind==='chest' || (b.timer-=DT)>1e-8)return
     if(d.unit){
       this.spawn(b.side,d.unit,b.x,b.z,b.lane)
-      const [first,second]=routes(this.map,b.z)
+      const [first,second]=routes(this.map,b.z,b.x)
       b.lane=b.lane===first&&second!=null?second:first
       b.timer=U[d.unit].spawn*(this.mode?.spawnFactor?.[b.side]??1)
     }else if(d.skill==='spring'){

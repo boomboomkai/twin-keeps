@@ -259,3 +259,22 @@ aside h3 span{white-space:nowrap}
 #rescue small{font:700 .7em/1.15 軍書,sans-serif;color:#ffe3a8}
 #rescue small[hidden]{display:none}
 #tip p{margin:.3em 0}
+/* 六張地圖：直向縮矮卡片，橫向手機改成圖左字右，都不用捲動 */
+@media(min-height:771px) and (orientation:portrait) and (max-width:600px){
+ #title:not([data-page=endless]) #setup .race{height:clamp(84px,calc(var(--vh)*13.6),134px)}
+ .charts svg{height:clamp(34px,calc(var(--vh)*4.7),60px)}
+}
+@media(max-height:770px) and (orientation:portrait){
+ #title:not([data-page=endless]) #setup .race{height:74px}
+ .charts svg{height:28px}
+ .charts b{padding:1px 0 2px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .charts{gap:3px}
+ .charts button{grid-template:minmax(0,1fr)/40% minmax(0,1fr);place-items:center stretch;min-height:44px;margin:2px}
+ .charts svg{height:100%;border-radius:7px 0 0 7px}
+ .charts b{padding:0 2px;font-size:clamp(10.5px,1.55vw,13px)}
+ .switches{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .switch small{display:none}
+ .switch{font-size:13.5px;padding:0 2px}
+}

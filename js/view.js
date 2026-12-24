@@ -7,6 +7,7 @@ import { Houses, FALL_TIME } from './houses.js'
 import { Quality } from './quality.js'
 import { Feel } from './feel.js'
 import { Glow } from './glow.js'
+import { Scenery, lookFor } from './scenery.js'
 
 const clamp = T.MathUtils.clamp
 const gold = 0xffc458, wood = 0x804528
@@ -61,110 +62,6 @@ class Parts {
   }
 }
 
-function terrain(scene,M) {
-  const parts=new Parts(scene,true), put=parts.put.bind(parts)
-  let seed=252
-  const rand=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296
-  const c=document.createElement('canvas'), g=c.getContext('2d')
-  const W=M.halfW+25,H=M.halfH+20, density=20
-  c.width=W*2*density
-  c.height=H*2*density
-  g.scale(density,density)
-  g.translate(W,H)
-  g.fillStyle='#709f4e'
-  g.fillRect(-W,-H,2*W,2*H)
-  g.fillStyle='#9bc75d'
-  g.fillRect(-M.halfW,-M.halfH,2*M.halfW,2*M.halfH)
-  g.save()
-  g.beginPath()
-  g.rect(-M.halfW,-M.halfH,2*M.halfW,2*M.halfH)
-  g.clip()
-  g.rotate(.52)
-  g.fillStyle='#92bf57'
-  for(let i=-64;i<64;i+=7)g.fillRect(i,-70,3.5,140)
-  g.restore()
-  for(let i=0;i<6700;i++){
-    g.fillStyle=['#486f322b','#edff942e','#ffffff29'][i%3]
-    const x=rand()*104-52,z=rand()*52-26
-    g.fillRect(x,z,.09+rand()*.36,.08+rand()*.13)
-  }
-  g.lineCap=g.lineJoin='round'
-  for(const [w,col] of [[.65,'#759f42'],[.32,'#d3bf6c'],[0,'#e7ba78'],[-.32,'#efca86']]){
-    g.strokeStyle=col
-    g.lineWidth=(M.laneHalfWidth+w)*2
-    for(const z of M.laneZ){
-      g.beginPath()
-      g.moveTo(-M.castleX,0)
-      g.lineTo(-M.convergeX,z)
-      g.lineTo(M.convergeX,z)
-      g.lineTo(M.castleX,0)
-      g.stroke()
-    }
-  }
-  for(const z of M.laneZ){
-    for(let i=0;i<420;i++){
-      const x=rand()*2*M.convergeX-M.convergeX
-      g.fillStyle=i%2?'#fff0a954':'#a8744836'
-      g.fillRect(x,z+(rand()-.5)*4.9,rand()*.52+.06,.08+rand()*.14)
-    }
-    for(const sign of [-1,1]){
-      g.strokeStyle='#fff2ba8c'
-      g.lineWidth=.13
-      for(let i=6;i<M.convergeX;i+=6){
-        g.beginPath()
-        g.moveTo(sign*(i+.46),z-.6)
-        g.lineTo(sign*i,z)
-        g.lineTo(sign*(i+.46),z+.6)
-        g.stroke()
-      }
-    }
-  }
-  for(const [w,color] of [[3.15,'#638e51'],[2.85,'#f5de9c'],[2.5,'#84d7ce'],[2.1,'#4abaCA'],[1.5,'#37a7c1']]){
-    g.fillStyle=color
-    g.fillRect(-w,-H,2*w,2*H)
-  }
-  for(let i=0;i<155;i++){
-    g.fillStyle='#cbfff687'
-    g.fillRect(rand()*4.6-2.3,rand()*H*2-H,.035+rand()*.074,rand()*.95+.08)
-  }
-  for(const z of M.laneZ){
-    for(let i=0;i<15;i++)put('box',i%3===0?0xb86c3a:0xd89149,(i-7)*.48,.08,z,.452,.18,5.55)
-    for(const s of [-1,1]){
-      put('box',wood,0,.42,z+s*2.77,7.42,.18,.2)
-      for(const x of [-3.55,0,3.55]){
-        put('box',wood,x,.4,z+s*2.77,.35,.85,.35)
-        put('box',gold,x,.87,z+s*2.77,.38,.14,.38)
-      }
-    }
-  }
-  for(let i=0;i<1150;i++){
-    const x=(rand()-.5)*127,z=(rand()-.5)*76
-    if(Math.abs(x)<M.halfW-1 && Math.abs(z)<M.halfH-1)continue
-    if(Math.abs(x)<3.5)continue
-    const size=.8+rand()*1.95
-    if(i%5===0){
-      put('gem',0x97a277,x,.23,z,size,.93,size)
-    }else{
-      put('round',wood,x,.6,z,.45,1.2,.45)
-      put('cone',i%2?0x397849:0x518645,x,1.05*size,z,1.25*size,1.54*size,1.25*size)
-      put('cone',i%2?0x539a48:0x77a844,x,1.58*size,z,size,1.36*size,size)
-    }
-  }
-  for(let i=0;i<195;i++){
-    const x=(rand()-.5)*90,z=(rand()-.5)*42
-    if(Math.abs(x)<3.2 || Math.abs(x)>12 && Math.abs(z)<18 || M.laneZ.some(lane=>Math.abs(z-lane)<3.5))continue
-    for(let k=0;k<3;k++)put('gem',k===2?0xffef9b:0x60973c,x+k*.16,.09,z+rand()*.34,.21,.22,.2)
-  }
-  const tex=new T.CanvasTexture(c)
-  tex.colorSpace=T.SRGBColorSpace
-  tex.anisotropy=4
-  const floor=new T.Mesh(new T.PlaneGeometry(W*2,H*2),new T.MeshLambertMaterial({map:tex}))
-  floor.rotation.x=-Math.PI/2
-  floor.receiveShadow=true
-  scene.add(floor)
-  parts.upload()
-}
-
 export class View {
   constructor(canvas,sim,onTap) {
     this.canvas=canvas
@@ -198,9 +95,10 @@ export class View {
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.bias=-.00032
     sun.shadow.normalBias=.035
-    this.scene.add(sun,new T.HemisphereLight(0xfff9ea,0xead7b7,1.66))
+    this.sun=sun
+    this.fill=new T.HemisphereLight(0xfff9ea,0xead7b7,1.66)
+    this.scene.add(sun,this.fill)
     this.scene.fog=new T.Fog(0xbfe1c2,46,69)
-    this.fields=new Map()
     this.parts=new Parts(this.scene,false)
     this.put=this.parts.put.bind(this.parts)
     this.glow=new Glow(this.scene)
@@ -228,7 +126,7 @@ export class View {
       this.release?.()
       // 手機橫放時畫面矮，鏡頭拉近、也不能拉得太遠，兵才看得清楚。
       const small=Math.min(this.w,this.h)<=500
-      const wide=this.map.laneZ.length>2
+      const wide=this.map.wide
       const tall=portrait.matches,fit=(wide?34:27) / (2*Math.tan(T.MathUtils.degToRad(this.camera.fov/2))) * this.h/this.w
       if(!tall||!this.tall){
         this.placing=false
@@ -264,23 +162,28 @@ export class View {
   }
 
   setMap(map){
-    if(this.map===map)return
+    const look=lookFor(map,this.sim.mode),key=[map.id,look.theme,look.mood].join()
+    if(this.fieldKey===key)return
+    this.fieldKey=key
     this.troops.map=this.map=map
-    if(this.field)this.scene.remove(this.field)
-    // 雙橋與礦谷共用地面，切換時保留已上傳的橋梁和草地。
-    if(!this.fields.has(map.laneZ)){
-      const field=new T.Group()
-      terrain(field,map)
-      this.fields.set(map.laneZ,field)
-    }
-    this.field=this.fields.get(map.laneZ)
-    this.scene.add(this.field)
+    // 一次只留一張地圖，換圖就把舊的從顯示卡清掉。
+    if(this.field){this.scene.remove(this.field.group);this.field.dispose()}
+    this.field=new Scenery(map,look,{shadows:!this.low,phone:this.touch})
+    this.scene.add(this.field.group)
+    const {sky,sun,power,fill}=this.field.look
+    this.scene.background.set(sky)
+    this.scene.fog.color.set(sky)
+    this.sun.color.set(sun)
+    this.sun.intensity=power
+    this.fill.color.set(fill[0])
+    this.fill.groundColor.set(fill[1])
+    this.fill.intensity=fill[2]
     this.tall=undefined
     this.small=undefined
     this.resize()
   }
   frameBuild(dt) {
-    const wide=this.map.laneZ.length>2
+    const wide=this.map.wide
     const plain=!this.tall&&!wide
     if(this.building!==this.placing){
       this.placing=this.building
@@ -290,7 +193,7 @@ export class View {
     const saved=this.restore
     if(!saved||this.touching)return
     const width=2*Math.max(...this.map.rows.map(Math.abs))+4
-    const target=this.placing&&plain?{distance:saved.distance,x:-20,z:0}:this.placing&&!this.tall?this.frameWide():this.placing?{distance:Math.max(saved.distance,this.fit*width/(this.map.laneZ.length>2?34:27)+5.5),x:-25,z:0}:saved
+    const target=this.placing&&plain?{distance:saved.distance,x:-20,z:0}:this.placing&&!this.tall?this.frameWide():this.placing?{distance:Math.max(saved.distance,this.fit*width/(this.map.wide?34:27)+5.5),x:-25,z:0}:saved
     const k=this.feel.reduced?1:1-Math.exp(-24*dt)
     let done=true
     for(const key of ['distance','x','z']){
@@ -333,7 +236,7 @@ export class View {
     this.jump(this.sheet.x-this.distance*.26,this.sheet.z)
   }
   // 橫式三岔地圖的鏡頭略往下移，下路才不會躲在卡片後面。
-  jump(x,z=!this.tall&&this.map.laneZ.length>2?5:0) {
+  jump(x,z=!this.tall&&this.map.wide?5:0) {
     if(this.restore)this.restore.panned=true
     this.x=x
     this.z=z
@@ -575,6 +478,7 @@ export class View {
     }
     else if(right||down)this.jump(this.x+speed*right,this.z+speed*down)
     this.shake=Math.max(0,this.shake-dt*1.1)
+    this.field.update(this.time,this)
     this.parts.reset()
     this.glow.reset()
     this.troops.reset()

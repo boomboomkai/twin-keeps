@@ -63,7 +63,7 @@ export class AI {
       s.rescue(side)
 
     for (const b of camps) {
-      const lanes=routes(MAP,b.z)
+      const lanes=routes(MAP,b.z,b.x)
       for(const i of lanes)strength[i]+=1/lanes.length
     }
     const need=pressure.map((p,i)=>p*.32-strength[i])

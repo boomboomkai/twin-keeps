@@ -3,6 +3,8 @@ import {Menu} from './menu.js'
 import {allowed} from './modes.js'
 import {loadRecords} from './records.js'
 import {Tutorial} from './tutorial.js'
+import {laneAt} from './maps.js'
+import {MINI} from './scenery.js'
 import {buildingModel,RACES,HEROES, BUILDINGS as B, UNITS as U, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
 
 const $ = id => document.getElementById(id)
@@ -441,16 +443,20 @@ export class UI {
     const c=$('mini').getContext('2d'),s=this.sim
     const tall=this.view.tall,M=s.map
     c.setTransform(204/M.halfW,0,0,102/M.halfH,204,102)
-    c.fillStyle='#496643'
+    const [ground,road,water]=MINI[this.view.field.theme]
+    c.fillStyle=ground
     c.fillRect(-M.halfW,-M.halfH,2*M.halfW,2*M.halfH)
-    c.fillStyle='#49899a'
+    c.fillStyle=water
     c.fillRect(-2,-M.halfH,4,M.halfH*2)
-    c.strokeStyle=tall?'#ffe3a1':'#ba9764'
+    if(M.lake){c.beginPath();c.ellipse(0,0,...M.lake,0,0,7);c.fill()}
+    c.strokeStyle=road
     c.lineWidth=(tall?2.3:2)*M.laneHalfWidth
-    for(const z of M.laneZ){
+    c.lineJoin='round'
+    M.laneZ.forEach((_,i)=>{
       c.beginPath()
-      c.moveTo(-M.castleX,0);c.lineTo(-M.convergeX,z);c.lineTo(M.convergeX,z);c.lineTo(M.castleX,0);c.stroke()
-    }
+      for(let x=-M.castleX;x<=M.castleX;x++)c.lineTo(x,laneAt(M,i,x))
+      c.stroke()
+    })
     for(const [group,r] of [[s.buildings,1.35],[s.units,tall?1.32:.82],[s.castles,tall?3.4:2.7]])for(const e of group){
       c.fillStyle=tall?(e.side?'#ff533e':'#45daff'):e.side?'#ff7359':'#69caff'
       c.strokeStyle='#282630'
