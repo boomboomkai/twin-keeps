@@ -228,8 +228,6 @@ dialog p{font-size:1.3em;margin:.3em 0 .8em}
 .tall #coach button,.tall #placement button{--v:6px;min-width:56px;padding:0;font-size:14px}
 .tall #hud:has(#coach:not([hidden])) :is(#map,.sound),.tall #hud:has(#placement:not([hidden]))>.sound{visibility:hidden}
 .tall #hud:has(#tip:not([hidden])) #map{visibility:hidden}
-.tall #placement{left:80px;width:calc(100% - 84px)}
-.tall #hud:has(#placement:not([hidden])) #map .row{top:68px}
 .tall #hud>#guide.up{transform:translate(-50%,2px) rotate(180deg)}
 @media(prefers-reduced-motion:no-preference){
  .tall #hud>#guide.up{animation-name:pointUp}
@@ -283,7 +281,13 @@ dialog.wood button{min-width:44px;min-height:44px;--v:7px;padding:0 3px}
 #deck strong{position:relative;z-index:1}
 /* 橫式三岔地圖：建造提示移到右側，不擋最外排建地。 */
 .wide #placement{left:auto;right:max(12px,var(--safe-right));transform:none;top:auto;bottom:calc(var(--bottom) + 3 * var(--gap))}
-@media(min-height:501px){.wide #placement{bottom:calc(var(--bottom) + 3 * var(--gap) + 62px)}}
+/* 建造提示貼齊下方的建築卡片；救援按鈕這時移到提示上面，兩個不重疊。 */
+@media(min-height:501px){
+ #placement,.wide #placement{bottom:calc(var(--bottom) + var(--gap)*.6 + 10px)}
+ .wide #hud:has(#placement:not([hidden])) #rescue{bottom:calc(var(--bottom) + var(--gap)*.6 + 84px)}
+}
+.tall #placement{left:5px;right:5px;width:auto;transform:none;top:auto;bottom:calc(var(--bottom) + var(--gap)*.6 + 2px)}
+.tall #hud:has(#placement:not([hidden])) #rescue{bottom:calc(var(--bottom) + var(--gap)*.6 + 72px)}
 .i.leaf{background:url(../ui/leaf.webp) center/contain no-repeat}
 #deck.elf button:before{background:linear-gradient(#58c6a0,#b5edd1 52%,#fff0c9)}
 #deck.elf button:after{border-image-source:url(../ui/card-elf.webp)}

@@ -176,7 +176,6 @@ aside{position:absolute}
 #close{position:absolute!important;z-index:2!important;top:6px;right:8px;float:none}
 aside h3 span{white-space:nowrap}
 .tall #hud>#notice{font-size:13.5px}
-.tall #hud:has(#placement:not([hidden]))>#notice{top:calc(var(--top) + 122px)}
 
 /* 橫向手機 */
 @media(max-height:500px) and (orientation:landscape){

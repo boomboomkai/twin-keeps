@@ -139,7 +139,7 @@ export class View {
       }else if(this.restore)this.restore.distance*=fit/this.fit
       this.troops.scale=tall?1.2:1
       document.documentElement.classList.toggle('tall',tall)
-      document.documentElement.classList.toggle('wide',wide&&!tall)
+      document.documentElement.classList.toggle('wide',!!wide&&!tall)
       if(tall)this.distance=this.tall?Math.max(small?12:16,this.distance*fit/this.fit):fit
       if(small!==this.small||tall!==this.tall){
         this.small=small
