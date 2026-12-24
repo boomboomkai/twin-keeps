@@ -1,9 +1,10 @@
 import * as T from '../vendor/three.module.min.js'
-import {UNITS,HEROES,elfUnits} from './data.js'
+import {UNITS,HEROES,BUILDINGS,RACES,elfUnits} from './data.js'
 import {DT} from './sim.js'
 import {buildCharacter,SIZE} from './models.js'
 import {AIR} from './models_death.js'
 import {HeroSquad,heroReady} from './hero_model.js'
+import {UnitSquad,unitReady,unitMeta,loadUnit} from './unit_model.js'
 
 // 全部兵種的戰場設定。
 // contact：揮擊命中的動作秒數；walk：走路動作倍速；top：血條高度（未縮放）。
@@ -41,9 +42,23 @@ const LOOKS={
   banshee:{variant:'A',scale:.84*SIZE.banshee,walk:1.1,contact:.62,top:2.6},
   golem:{variant:'A',scale:.86*SIZE.golem,walk:1.25,contact:.62,top:2.35,back:.85,sink:1.4}
 }
+// 重製模型（unit_model.js）的大小與站位；沒列的用預設值。高度、步幅和死亡長度直接讀模型檔。
+const NEW={scale:.92,cycle:.58} // cycle：走一輪最快的秒數，太快會像在抖腳
+const LOOKS2={
+  griffin:{scale:.82},unicorn:{scale:.86,back:.45},moonhorn:{scale:.86,back:.5},
+  crusader:{back:.3},paladin:{back:.35},vampire:{back:.2},vamplord:{back:.25},
+  priestess:{cycle:.44},plague:{back:.55},golem:{back:.8},treant:{scale:.88,back:.85}
+}
+const remade={}
+function look2(kind){
+  const m=unitMeta(kind)
+  if(!m)return
+  return remade[kind]||=(()=>{const o={...NEW,...LOOKS2[kind]};o.scale*=SIZE[kind];o.top=m.high+.28;return o})()
+}
+const lookOf=kind=>look2(kind)||LOOKS[kind]
 const MAX=300, ATTACK_END=1.62, HURT_END=.72
 export const DEATH_TIME=1.7
-export const deathTime=kind=>HEROES[kind]?.death??(elfUnits.has(kind)?2.46:DEATH_TIME)
+export const deathTime=kind=>HEROES[kind]?.death??unitMeta(kind)?.len.death??(elfUnits.has(kind)?2.46:DEATH_TIME)
 const clamp=T.MathUtils.clamp
 // 木橋的橋面和主城的石台比地面高，站上去的人與貼地效果要跟著墊高。
 const deck=(MAP,x,z)=>.17*(1-T.MathUtils.smoothstep(Math.abs(x),3.45,3.85))+.45*(1-T.MathUtils.smoothstep(Math.hypot(Math.abs(x)-MAP.castleX,z),3.25,3.6))
@@ -103,6 +118,28 @@ class Squad {
   }
 }
 
+// 介面和 Squad 相同，姿勢由顯示卡計算。
+class Remade {
+  constructor(scene,kind,side,shadows){
+    this.model=new UnitSquad(kind,scene,side,{shadows,max:MAX})
+    this.look=look2(kind)
+    this.turn=side?-Math.PI/2:Math.PI/2
+  }
+  get count(){return this.model.count}
+  resize(scale){this.scale=scale}
+  add(x,y,z,clip,t,tint,target,id,now){this.model.add(id,x,y,z,this.turn,this.scale,clip,t,tint,now)}
+  reset(){this.model.reset()}
+  upload(low){this.model.low=low;this.model.upload()}
+}
+
+// 開戰時先下載雙方會用到的兵種；精簡版優先，電腦再補近看用的完整版。
+export function loadTroops(races,phone){
+  const kinds=new Set(),visit=key=>{const b=BUILDINGS[key];if(b.unit)kinds.add(b.unit);b.upg?.forEach(visit)}
+  for(const race of races){RACES[race].build.forEach(visit);if(race==='undead')kinds.add('skeleton')}
+  const all=full=>Promise.all([...kinds].map(k=>loadUnit(k,{full})))
+  return all(false).then(()=>phone||all(true))
+}
+
 export class Troops {
   constructor(scene,shadows){
     this.scene=scene
@@ -112,21 +149,29 @@ export class Troops {
     this.plain=new T.Color(1,1,1)
     this.flash=new T.Color(5,4.6,4)
   }
-  top(kind){return LOOKS[kind].top*LOOKS[kind].scale*this.scale+(LOOKS[kind].fly||0)}
+  top(kind){const l=lookOf(kind);return l.top*l.scale*this.scale+(l.fly||0)}
   hitBounds(kind){
     const k=this.scale,hero=HEROES[kind]
     return hero?{half:1.04*LOOKS[kind].scale*k,low:0,high:this.top(kind)+.45*k}:
       {half:.55*k,low:UNITS[kind].air?1.2:0,high:(UNITS[kind].air?3.4:1.9)*k}
   }
-  reset(){for(const q of this.squads.values()){q.count=0;for(const p of q.parts)p.n=0}}
-  upload(){for(const q of this.squads.values())q.upload()}
+  reset(){for(const q of this.squads.values()){if(q.reset)q.reset();else{q.count=0;for(const p of q.parts)p.n=0}}}
+  upload(){
+    // 人多時全體換精簡模型，人少再換回來；中間留空檔避免來回跳。
+    let n=0
+    for(const q of this.squads.values())n+=q.count
+    this.crowd=n>(this.crowd?18:26)
+    for(const q of this.squads.values())q.upload(!this.shadows||this.crowd)
+  }
+  // 走路倍速：讓腳步長度對上移動速度，腳才不會滑。
+  pace(kind,speed,look){const m=unitMeta(kind),L=m.len.walk;return Math.min(speed*L/(m.stride*look.scale*this.scale),L/look.cycle)}
   // now 是戰場時間（含兩步之間的補間）；deadFor 是倒下後經過的秒數。
   add(e,fx,now,alpha,flash,deadFor=-1){
     const key=e.type+e.side
     let squad=this.squads.get(key)
-    if(!squad||squad.actor&&heroReady(e.type)){
+    if(!squad||squad.actor&&(heroReady(e.type)||unitReady(e.type))){
       squad?.parts.forEach(p=>this.scene.remove(p.mesh))
-      squad=heroReady(e.type)?new HeroSquad(e.type,this.scene,LOOKS[e.type],e.side,this.shadows):new Squad(this.scene,e.type,e.side,this.shadows)
+      squad=heroReady(e.type)?new HeroSquad(e.type,this.scene,LOOKS[e.type],e.side,this.shadows):unitReady(e.type)?new Remade(this.scene,e.type,e.side,this.shadows):new Squad(this.scene,e.type,e.side,this.shadows)
       this.squads.set(key,squad)
     }
     const look=squad.look,d=UNITS[e.type]||HEROES[e.type],cd=d.cd
@@ -137,7 +182,7 @@ export class Troops {
     let y=floor+(look.fly||0)*(deadFor<0?1:1-T.MathUtils.smoothstep(deadFor,0,.5)**2)
     if(deadFor>=0){
       clip='death';t=deadFor
-      if(!HEROES[e.type]&&!elfUnits.has(e.type)&&!AIR.has(e.type))y-=this.scale*(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
+      if(!look.cycle&&!HEROES[e.type]&&!elfUnits.has(e.type)&&!AIR.has(e.type))y-=this.scale*(look.sink||1.1)*T.MathUtils.smoothstep(deadFor,1.15,DEATH_TIME)
     }else{
       const step=Math.hypot(e.x-e.px,e.z-e.pz)
       const since=now-(fx?.hitAt??-9),left=Math.max(0,e.timer-alpha*DT)
@@ -147,7 +192,7 @@ export class Troops {
       }else if(now-(fx?.healAt??-9)<1.65){
         clip='heal';t=Math.max(0,now-fx.healAt)
       }else if(step>d.speed*DT*.5){
-        clip='walk';t=t*look.walk
+        clip='walk';t=t*(look.cycle?this.pace(e.type,d.speed,look):look.walk)
       }else if(!e.hero&&since<cd+.1){
         // 收招在下一次起手前做完，起手剛好在冷卻結束時命中。
         clip='attack'
@@ -157,7 +202,7 @@ export class Troops {
         clip='hit';t=now-fx.hurtAt
       }
     }
-    squad.add(x,y,z,clip,t,flash?this.flash:this.plain,e.action?.target)
+    squad.add(x,y,z,clip,t,flash?this.flash:this.plain,e.action?.target,e.id,now)
     return {x,z,floor}
   }
 }

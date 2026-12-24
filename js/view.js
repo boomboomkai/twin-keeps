@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js'
 import { UNITS, HEROES, BUILDINGS } from './data.js'
 import { DT } from './sim.js'
 import { Troops, deathTime } from './troops.js'
+import { useFirstVertex } from './unit_model.js'
 import { Houses, FALL_TIME } from './houses.js'
 import { Quality } from './quality.js'
 import { Feel } from './feel.js'
@@ -185,6 +186,7 @@ export class View {
     })
     this.renderer=new T.WebGLRenderer({canvas,antialias:!low,alpha:false})
     this.renderer.info.autoReset=false
+    useFirstVertex(this.renderer.getContext())
     this.renderer.shadowMap.enabled=!this.low
     this.renderer.shadowMap.type=T.PCFShadowMap
     this.scene.background=new T.Color(0xbfe1c2)
@@ -484,7 +486,7 @@ export class View {
     const {x,z,floor}=this.troops.add(e,fx,this.sim.time+(alpha-1)*DT,alpha,!this.feel.reduced&&!dead&&fx?.flash>this.time,deadFor)
     if(dead)return
     const scale=this.troops.scale
-    this.put('round',0x8f874d,x,.027+floor,z,.95*scale,.036,.85*scale)
+    this.put('round',0x9a7344,x,.027+floor,z,.95*scale,.036,.85*scale)
     if(e.hero||e.hp<e.maxHp)this.bar(e,x,this.troops.top(e.type)*(e.boss?1.5:1)+floor,z,1.15*scale*(e.hero?1.5:e.boss?1.6:1))
   }
   effect({type,entity:e,target,side}) {

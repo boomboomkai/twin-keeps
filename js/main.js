@@ -6,6 +6,7 @@ import {RULES} from './data.js'
 import {Music,battleTrack} from './music.js'
 import {Sound} from './sound.js'
 import {loadHero} from './hero_model.js'
+import {loadTroops} from './troops.js'
 import {showStudioSplash,studioAudio} from './splash.js'
 
 const flags=new URLSearchParams(location.search)
@@ -25,6 +26,7 @@ function start(blue,red,level,teach=false,mode=null){
   ui.difficulty=level
   sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0],mode)
   sim.heroes?.forEach(h=>loadHero(h.type))
+  loadTroops(sim.races,view.low)
   view.setMap(sim.map)
   bots=(auto?[0,1]:[1]).filter(side=>!side||!mode?.waves).map(side=>new AI(sim,side,level))
   round=0
