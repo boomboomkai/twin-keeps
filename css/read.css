@@ -252,3 +252,10 @@ aside h3 span{white-space:nowrap}
  .charts svg{height:calc(var(--vh)*8.5)}
  .switches{gap:2px}
 }
+/* 打不壞的主城：血條改成鐵灰斜紋 */
+.hp.safe i{background:repeating-linear-gradient(-45deg,#8d97a3 0 9px,#6d7783 9px 18px)}
+/* 緊急救援：下方小字提醒每局一次 */
+#rescue span{display:grid;justify-items:center;line-height:1.15}
+#rescue small{font:700 .7em/1.15 軍書,sans-serif;color:#ffe3a8}
+#rescue small[hidden]{display:none}
+#tip p{margin:.3em 0}

@@ -47,7 +47,7 @@ export const ACHIEVEMENTS=[
   ['return','絕地反攻','主城血量低於兩成時獲勝',(r,s)=>s.win&&s.hp<s.maxHp*.2],
   ['hundred','百人斬','一局擊殺 100 個敵兵',(r,s)=>s.kills>=100],
   ['air','制空權','累計擊殺 50 個飛行兵',r=>r.air>=50],
-  ['both','雙城之主','兩族都贏過',r=>r.races.includes('kingdom')&&r.races.includes('undead')],
+  ['both','雙城之主','用曙光王國和永夜亡者各贏一場',r=>r.races.includes('kingdom')&&r.races.includes('undead')],
   ['hard','征服困難','贏一場困難對戰',(r,s)=>s.hardWin],
   ['stars','繁星滿天','闖關集滿 30 顆星',r=>totalStars(r)===30],
   ['guard','無盡守望','無盡撐到第 20 波',r=>r.wave>=20]

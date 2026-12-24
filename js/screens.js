@@ -121,7 +121,14 @@ export class Screens{
     this.message=null
     this.notices=[]
     $('notice').hidden=true
+    const m=this.ui.sim.mode
+    if(m?.waves)this.say('敵城無敵，守住主城撐越多波越好',6)
+    else if(m?.survive)this.say('敵城無敵，撐過 '+m.survive/60+' 分鐘就過關',6)
     if(this.ui.sim.round===1)this.pending=structuredClone(this.ui.records)
+  }
+  // 短訊息；加速時照倍率延長，讀的時間才一樣長。
+  say(text,seconds=2){
+    this.message={text,until:this.ui.sim.time+seconds*this.ui.speed}
   }
   hear(events){
     const s=this.ui.sim
@@ -185,6 +192,10 @@ export class Screens{
       html+='<div class="new"><b>新徽章</b>'+badges.map(a=>'<span class="won">'+icon('badges',a.icon)+a.name+'</span>').join('')+'</div>'
     }
     $('summary').innerHTML=html
+    // 三戰兩勝還沒打完時，這顆按鈕是進下一局。
+    const over=m?.kind||s.wins.includes(s.winsNeeded)
+    $('again').textContent=over?'再戰一場':'下一局'
+    if(!over)title.textContent+='，先贏 '+s.winsNeeded+' 局獲勝'
     const more=s.winner===0&&!!CAMPAIGN[i+1]
     $('next').hidden=!more
     $('again').classList.toggle('gold',!more)

@@ -12,6 +12,7 @@ const pct = n => Math.round(n * 100) + '%'
 const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
 const art = (type,side) => `ui/b/${buildingModel(type,side.race)}_${side.team?'red':'blue'}.webp`
 const face = (type,side) => `<img src="${art(type,side)}" alt="" draggable="false">`
+const RESCUE=`<h3><i class="i horn"></i><span>緊急救援</span></h3><div class="paper"><p>對我方半場的敵兵造成 ${R.rescueDamage} 傷害。</p><p>每局只能用一次，留到主城危險時再按。</p></div>`
 const heroSkill=d=>d.heal?'附近友軍回復 '+d.heal+' 生命':d.damage?'範圍傷害 '+d.damage+' · '+(d.stun?'暈眩 '+d.stun+' 秒':'緩速 '+pct(d.slow)+' · '+d.slowDuration+' 秒'):d.count?'召喚 '+d.count+' 隻骷髏兵':'友軍攻移速 ×'+d.haste+' · '+d.buff+' 秒'
 function counter(atk) {
   const group = (sign,title,cls) => {
@@ -69,6 +70,7 @@ function details(key,race) {
 export class UI {
   constructor(sim, view, start) {
     Object.assign(this, {sim, view, start, menu:true, paused:false, speed:1, buildKey:null})
+    try{this.pace=[1,2,3].find(n=>n===Number(localStorage.getItem('twin-keeps-speed')))||1}catch{this.pace=1}
     this.cards=new Map()
     for(const [race,{build}] of Object.entries(RACES)){
       this.cards.set(race,build.map(key=>{
@@ -88,14 +90,18 @@ export class UI {
     this.screens=new Screens(this,this.menuPage)
     $('teach').onclick=()=>this.screens.play('battle',{teach:true})
     $('start').onclick=()=>this.screens.play(this.screens.kind)
-    $('speed').onclick=()=>{this.speed=this.speed%3+1}
+    $('speed').onclick=()=>{
+      this.speed=this.pace=this.speed%3+1
+      try{localStorage.setItem('twin-keeps-speed',this.pace)}catch{}
+    }
     $('pause').onclick=$('resume').onclick=()=>{this.paused=!this.paused}
     $('home').onclick=()=>view.jump(-sim.map.castleX)
     $('front').onclick=()=>{
       const xs=sim.units.filter(u=>!u.side).map(u=>u.x)
       view.jump(xs.length ? Math.max(...xs) : 0)
     }
-    $('rescue').onclick=()=>sim.rescue(0)
+    const held=this.peek($('rescue'),RESCUE)
+    $('rescue').onclick=()=>{if(!held())sim.rescue(0)}
     $('skip').onclick=()=>{this.tutorial.end();this.guide(0)}
     $('cancel').onclick=()=>this.clear()
     window.addEventListener('contextmenu',e=>{e.preventDefault();this.clear()})
@@ -117,7 +123,8 @@ export class UI {
       this.guide(0)
       $('hud').hidden=true
       $('title').hidden=false
-      $('toBattle').focus()
+      if(sim.mode?.kind==='campaign')this.screens.campaign()
+      else $('toBattle').focus()
     }
     $('again').onclick=()=>{
       $('result').close()
@@ -152,9 +159,11 @@ export class UI {
   showGame(teach=false) {
     this.clear()
     this.menu=this.paused=false
-    if(this.sim.round===1)this.speed=1
     if(this.sim.mode?.kind)this.tutorial.end(false)
     else this.tutorial.start(teach)
+    // 沿用上次選的速度；教學一律從正常速度開始。
+    if(this.sim.round===1)this.speed=this.tutorial.n?1:this.pace
+    for(const id of ['back','quit'])$(id).textContent=this.sim.mode?.kind==='campaign'?'回關卡地圖':'回主選單'
     this.screens.reset()
     $('title').hidden=true
     $('hud').hidden=false
@@ -169,27 +178,17 @@ export class UI {
       card.dataset.key=key
       const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill==='spring'?'半場治療':b.skill?'遠程轟炸':'提高收入'
       card.innerHTML=`${face(key,{race})}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
-      let long=false
-      const hide=()=>{clearTimeout(this.hover); $('tip').hidden=true}
-      const show=()=>{
-        const tip=$('tip')
-        tip.innerHTML=details(key,race)
-        tip.hidden=false
-        tip.style.left=Math.max(6, Math.min(innerWidth-tip.offsetWidth-6,card.getBoundingClientRect().left))+'px'
-      }
-      card.onpointerenter=e=>{if(e.pointerType==='mouse'&&!this.tutorial.out.hold)this.hover=setTimeout(show,320)}
-      card.onpointerdown=e=>{
-        hide()
-        long=false
-        if(e.pointerType!=='mouse')this.hover=setTimeout(()=>{long=true;show()},450)
-      }
-      card.onpointercancel=hide
-      card.onpointerleave=e=>{if(!long || e.pointerType==='mouse')hide()}
-      card.onpointerup=()=>clearTimeout(this.hover)
+      const held=this.peek(card,details(key,race))
       card.onclick=()=>{
-        if(long){long=false;return}
+        if(held())return
         this.clear()
-        if(card.classList.contains('poor'))return
+        if(!this.affordable(key)){
+          const lack=Math.ceil(b.cost-this.sim.gold[0])
+          this.screens.say(this.full(key)?nameOf(key,race)+'最多蓋 '+R.chestMax+' 座':'金幣不夠，還差 '+lack+' 金')
+          if(!this.view.feel.reduced)card.animate([0,-5,5,-3,3,0].map(x=>({translate:x+'px'})),260)
+          return
+        }
+        if(this.sim.slots.every(q=>q.side||q.building))return this.screens.say('沒有空地了，先出售一座建築')
         this.buildKey=key
         this.view.building=true
         $('placement').hidden=!!this.guiding
@@ -228,8 +227,10 @@ export class UI {
       const r=node.getBoundingClientRect()
       // 升級箭頭直向從下方指，橫向從左側指。
       const side=t==='upgrade'&&!v.tall
+      // 橫式卡片上方有小地圖的按鈕，箭頭改指在卡片圖上才不會誤會。
+      const card=node.parentElement===$('deck')
       arrow.style.left=(side?$('info').getBoundingClientRect().left:r.left+r.width/2)+'px'
-      arrow.style.top=(side?r.top+r.height/2:t==='upgrade'?r.bottom:r.top)+'px'
+      arrow.style.top=(side?r.top+r.height/2:t==='upgrade'?r.bottom:r.top+(card&&!v.tall?r.height*.42:0))+'px'
     }
     // 士兵走上路後，避開上方資訊列。
     if(step===3&&t&&now>=(this.trackAt||0)){
@@ -286,8 +287,32 @@ export class UI {
     if(this.view.tall&&this.view.sheet)this.view.focusSheet()
     this.panel()
   }
+  full(key){
+    return key==='chest'&&this.sim.buildings.filter(b=>!b.side&&b.type===key).length>=R.chestMax
+  }
   affordable(key) {
-    return this.sim.gold[0]>=B[key].cost && (key!=='chest'||this.sim.buildings.filter(b=>!b.side&&b.type===key).length<R.chestMax)
+    return this.sim.gold[0]>=B[key].cost && !this.full(key)
+  }
+  // 滑鼠停留或手指長按時顯示說明。回傳的函式說明剛才是不是長按，是的話就不算點擊。
+  peek(node,html){
+    let long=false
+    const hide=()=>{clearTimeout(this.hover); $('tip').hidden=true}
+    const show=()=>{
+      const tip=$('tip')
+      tip.innerHTML=html
+      tip.hidden=false
+      tip.style.left=Math.max(6, Math.min(innerWidth-tip.offsetWidth-6,node.getBoundingClientRect().left))+'px'
+    }
+    node.onpointerenter=e=>{if(e.pointerType==='mouse'&&!this.tutorial.out.hold)this.hover=setTimeout(show,320)}
+    node.onpointerdown=e=>{
+      hide()
+      long=false
+      if(e.pointerType!=='mouse')this.hover=setTimeout(()=>{long=true;show()},450)
+    }
+    node.onpointercancel=hide
+    node.onpointerleave=e=>{if(!long || e.pointerType==='mouse')hide()}
+    node.onpointerup=()=>clearTimeout(this.hover)
+    return ()=>{const was=long;long=false;return was}
   }
   panel(){
     const a=this.selected,s=this.sim,b=B[a.type],u=U[a.type], own=a.side===0 && b, up=own && b.upg?.[0]
@@ -328,7 +353,7 @@ export class UI {
     }
     if(a.hp<=0 || (a.slot && a.slot.building!==a)){this.clear();return}
     const b=B[a.type]
-    write($('status'),`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`)
+    write($('status'),a.type==='castle'&&this.sim.mode?.invulnerable?.[a.side]?'無敵，打不壞':`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`)
     this.life(a)
     const job=$('job')
     if(job){
@@ -384,7 +409,8 @@ export class UI {
     $('rest').hidden=!this.paused
     $('rescue').hidden=!!s.mode?.noRescue
     $('rescue').disabled=s.used[0]
-    write($('rescue').lastElementChild,s.used[0]?'已救援':'緊急救援')
+    write($('rescue').querySelector('b'),s.used[0]?'已救援':'緊急救援')
+    $('rescue').querySelector('small').hidden=s.used[0]
     if(performance.now()-this.lastUpdate<90 && this.lastUpdate>=0)return
     this.lastUpdate=performance.now()
     this.keeps()
@@ -398,7 +424,10 @@ export class UI {
     const s=this.sim
     for(const [i,id] of ['blue','red'].entries()){
       const h=Math.max(0,Math.ceil(s.castles[i].hp)), node=$(id)
-      write(node,h)
+      // 打不壞的主城直接寫無敵，免得玩家以為要去打它。
+      const safe=!!s.mode?.invulnerable?.[i]
+      write(node,safe?'無敵':h)
+      node.parentElement.classList.toggle('safe',safe)
       node.previousElementSibling.style.width=pct(h/s.castles[i].maxHp)
       // 勝場用盾形燈號：亮幾顆就是贏幾局。
       const pips=node.closest('.keep').querySelector('.pips'),wins=s.mode?.kind?'':s.wins[i]+'/'+s.winsNeeded

@@ -281,15 +281,16 @@ export class View {
   }
   frameBuild(dt) {
     const wide=this.map.laneZ.length>2
-    if(!this.tall&&!wide)return
+    const plain=!this.tall&&!wide
     if(this.building!==this.placing){
       this.placing=this.building
-      if(this.placing)this.restore??={distance:this.distance,x:this.x,z:this.z}
+      // 橫式兩路地圖平常不動鏡頭；看不到空地時才移回我方，蓋完再移回來。
+      if(this.placing&&(!plain||!this.seesLand()))this.restore??={distance:this.distance,x:this.x,z:this.z}
     }
     const saved=this.restore
     if(!saved||this.touching)return
     const width=2*Math.max(...this.map.rows.map(Math.abs))+4
-    const target=this.placing&&!this.tall?this.frameWide():this.placing?{distance:Math.max(saved.distance,this.fit*width/(this.map.laneZ.length>2?34:27)+5.5),x:-25,z:0}:saved
+    const target=this.placing&&plain?{distance:saved.distance,x:-20,z:0}:this.placing&&!this.tall?this.frameWide():this.placing?{distance:Math.max(saved.distance,this.fit*width/(this.map.laneZ.length>2?34:27)+5.5),x:-25,z:0}:saved
     const k=this.feel.reduced?1:1-Math.exp(-24*dt)
     let done=true
     for(const key of ['distance','x','z']){
@@ -301,6 +302,15 @@ export class View {
     if(this.sheet)this.focusSheet()
     else this.place()
     if(done&&!this.placing)this.restore=null
+  }
+  seesLand(){
+    let n=0
+    for(const t of this.sim.slots){
+      if(t.side||t.building)continue
+      const p=this.project(t.x,t.z)
+      if(p.x>0&&p.x<this.w&&p.y>this.h*.16&&p.y<this.h*.78&&++n>=6)return true
+    }
+    return false
   }
   // 橫式三岔地圖：六排建地要全部落在上方資訊列與下方卡片之間。
   frameWide(){

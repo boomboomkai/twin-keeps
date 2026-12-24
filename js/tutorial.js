@@ -85,7 +85,7 @@ export class Tutorial {
       this.go(6)
     }
     if(this.n===6){
-      if(!s.used[0]&&this.age<8)return this.show('敵人太靠近時，按緊急救援','rescue')
+      if(!s.used[0]&&this.age<8)return this.show('救援每局只有一次，主城危險再按','rescue')
       this.go(this.resume||4)
       this.age=this.saved||0
     }
@@ -106,9 +106,11 @@ export class Tutorial {
         if(k!==this.first)other=true
       }
       if(!other||this.debugStep===4){
+        // 選好卡片後改教下一個動作，不然玩家會停在這裡。
+        if(camp(ui.buildKey)&&ui.buildKey!==this.first)return this.show('點綠色空地，蓋第二種兵營','slots')
         const k=this.cards.find(t=>t!==this.first),lack=Math.ceil(B[k].cost-gold)
         if(lack>0)return this.show('再蓋一種兵營，還差'+lack+'金')
-        return this.show('再蓋一種兵營，用相剋打敗敵人',camp(ui.buildKey)&&ui.buildKey!==this.first?null:k)
+        return this.show('再蓋一種兵營，用相剋打敗敵人',k)
       }
       this.go(5)
     }
