@@ -295,7 +295,7 @@ const KINDS={
   const w=part(0,.42,0,{at:.08,rise:true,fall:'crumble'})
   wall(w,sand,sandDark,2.1,0,1.75,2.1);K.bricks(w,sandDark,2.07,.3,1.5,2.07,16)
   block(w,sandDark,0,.15,0,2.2,.3,2.2);block(w,tile,0,1.62,0,2.16,.16,2.16)
-  for(let i=-2;i<=2;i++)for(const s of [-1,1]){if(Math.abs(i)<2||1){block(w,sand,i*.62,1.9,s*2.02,.2,.38,.14);block(w,sand,s*2.02,1.9,i*.62,.14,.38,.2)}}
+  for(let i=-2;i<=2;i++)for(const s of [-1,1]){if(s<0||Math.abs(i)===2)block(w,sand,i*.62,1.9,s*2.02,.2,.38,.14);block(w,sand,s*2.02,1.9,i*.62,.14,.38,.2)} // 正面中間三個垛口藏在門樓裡、頂面又同高，會閃爍，所以不放
   // 城門塔樓
   const gt=part(0,.42,2.05,{at:.3,rise:true,fall:'crumble'})
   wall(gt,sand,sandDark,.98,0,2.05,.42);block(gt,tile,0,2.02,0,1.04,.14,.48);for(const i of [-1,0,1])block(gt,sand,i*.72,2.25,.36,.2,.36,.13)
@@ -428,7 +428,7 @@ const KINDS={
   const w=part(0,.42,-.1,{at:.08,rise:true,fall:'crumble'})
   form(w,stone,0,1,0,2.12,2,1.95,8,[[-.5,1.08],[-.3,1],[.4,.92],[.5,.98]]);form(w,deep,0,.16,0,2.35,.34,2.2,8,slab);form(w,deep,0,1.98,0,2.12,.2,1.96,8,slab)
   for(let i=0;i<16;i++){const q=i*Math.PI/8;form(w,deep,Math.sin(q)*2.0,2.25,Math.cos(q)*1.85,.13,.5,.1,4,[[-.5,1],[.1,.9],[.5,0]],0,0,q)}
-  for(const i of [-1,1])for(const q of [.72,1.15]){const a=i*q;block(w,soul,Math.sin(a)*2.08,1.15,Math.cos(a)*1.92,.09,.5,.04,0,a)}
+  for(const i of [-1,1])for(const q of [.785,1.571]){const a=i*q;block(w,soul,Math.sin(a)*2.08,1.15,Math.cos(a)*1.92,.09,.5,.04,0,a)}
   // 骷髏城門：下巴張開放出部隊
   const g=part(0,.42,1.72,{at:.32,fall:'crumble',rise:true})
   form(g,bone,0,1.62,.1,1.05,1.5,.72,8,[[-.5,.82],[-.15,1],[.15,1],[.4,.74],[.5,.45]])
@@ -444,7 +444,7 @@ const KINDS={
   // 後方兩座尖塔
   const sides=[-1,1].map(i=>{
    const c=part(i*1.75,.42,-1.65,{at:.3,rise:true,fall:'topple',dir:i*2.4});c.rotation.z=-i*.05
-   form(c,stone,0,1.75,0,.62,3.5,.62,6,[[-.5,1.3],[-.25,1],[.36,.9],[.5,1.25]]);form(c,deep,0,3.4,0,.85,.2,.85,6,slab);for(const a of [-.52,.52])block(c,soul,Math.sin(a)*.6,2.2,Math.cos(a)*.6,.09,.55,.03,0,a)
+   form(c,stone,0,1.75,0,.62,3.5,.62,6,[[-.5,1.3],[-.25,1],[.36,.9],[.5,1.25]]);form(c,deep,0,3.4,0,.85,.2,.85,6,slab);for(const a of [0,i*Math.PI/3])block(c,soul,Math.sin(a)*.61,2.2,Math.cos(a)*.61,.09,.55,.04,0,a)
    bar(c,gold,0,3.03,0,.62,.08,.62,0,6);spire(c,tile,0,3.46,0,.88,1.75,6,4,bone);return c
   })
   // 主塔：紅藍尖頂、彎月角與魂火
@@ -452,12 +452,12 @@ const KINDS={
   form(k,stone,0,.85,0,1.18,1.75,1.05,6,[[-.5,1.1],[-.2,.96],[.38,.9],[.5,1.12]]);form(k,deep,0,1.72,0,1.42,.2,1.3,6,slab);bar(k,gold,0,1.42,0,1.1,.09,.98,0,6)
   for(const i of [-1,0,1])block(k,soul,i*.52,.85,1.0-.05*Math.abs(i),.12,.62,.05)
   const r=part(0,4.2,-.45,{at:.72,fall:'drop',dir:2.6,delay:.1});spire(r,tile,0,0,0,1.42,1.55,6,5,0)
-  for(let i=0;i<6;i++){const a=i*Math.PI/3+.52;form(r,bone,Math.sin(a)*1.28,.2,Math.cos(a)*1.18,.09,.65,.09,5,[[-.5,1],[.5,0]],0,.45,a)}
+  for(let i=0;i<6;i++){const a=i*Math.PI/3+.52;form(r,bone,Math.sin(a)*1.6,.26,Math.cos(a)*1.6,.1,.72,.1,5,[[-.5,1],[.5,0]],0,.45,a)}
   const top=part(0,5.6,-.45,{at:.9,fall:'float'})
   form(top,gold,0,.06,0,.2,.16,.2,6,slab);for(const i of [-1,1]){form(top,bone,i*.36,.3,0,.12,.6,.11,6,[[-.5,.8],[.5,1]],-i*.95);form(top,bone,i*.58,.76,0,.105,.72,.1,6,[[-.5,1.1],[.5,0]],i*.2)}
   K.flame(top,0,.22,0,.85,soul,0xffffff)
   for(const i of [-1,1]){
-   const q=part(i*1.5,2.1,1.62,{at:.62,fall:'float'});bar(q,bone,0,0,0,.36,.09,.06,-i*.04);form(q,cloth,0,-.62,0,.3,1.25,.04,4,[[-.5,.15,.5*i],[-.25,.85],[.5,1]]);form(q,bone,0,-.42,.05,.13,.26,.04,6,ball)
+   const q=part(i*1.5,2.1,1.62,{at:.62,fall:'float'});bar(q,bone,0,0,0,.36,.09,.06,-i*.04);bar(q,bone,0,-.01,-.24,.05,.07,.26);form(q,cloth,0,-.62,0,.3,1.25,.04,4,[[-.5,.15,.5*i],[-.25,.85],[.5,1]]);form(q,bone,0,-.42,.05,.13,.26,.04,6,ball)
    const p=part(i*1.95,.42,2.3,{at:.66,fall:'topple'});form(p,deep,0,.35,0,.2,.7,.2,6,[[-.5,1.4],[-.3,.8],[.3,.8],[.5,1.5]]);K.flame(p,0,.68,0,.62,soul,0xffffff)
   }
   K.flag(-1.75,2.6,.35,1.5,.95,dead,true,1.5);K.flag(1.75,2.6,.35,1.5,.95,dead,true,1.5)

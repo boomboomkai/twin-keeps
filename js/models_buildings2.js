@@ -14,7 +14,7 @@ function tube(K,j,r,h,col){
  const {form,bar,cloth,C:{dark,gold}}=K
  form(j,col,0,h/2,0,r,h,r,12,[[-.5,.55],[-.4,.94],[-.24,1],[.3,.84],[.4,1],[.48,1],[.5,.95],[.5,.72],[.31,.67]])
  bar(j,dark,0,.837*h,0,.685*r,.03,.69*r,0,12)
- for(const [v,w,l,c] of [[.19,1.025,.07,gold],[.48,.98,.19,cloth],[.38,1,.035,gold],[.58,.98,.035,gold],[.785,.926,.048,gold]])bar(j,c,0,h*v,0,r*w,l*h,r*w,0,12)
+ for(const [v,w,l,c] of [[.19,1.025,.07,gold],[.48,.98,.19,cloth],[.38,1,.035,gold],[.58,1,.035,gold],[.785,.926,.048,gold]])bar(j,c,0,h*v,0,r*w,l*h,r*w,0,12)
 }
 function shop(K,gun){
  const {part,block,tiles,bar,C:{iron,metal,gold,warm,wood,sandDark}}=K
@@ -24,7 +24,7 @@ function shop(K,gun){
  for(const i of sides){
   const p=part(i*.94,.3,-.25,{at:.18+.04*i,rise:true,fall:'crumble'})
   for(const z of [-.72,.72]){
-   block(p,iron,0,.63,z,.135,1.26,.13)
+   block(p,iron,0,.62,z,.135,1.24,.13)
    for(const y of [.14,1.1])block(p,gold,0,y,z,.15,.09,.15)
   }
   for(const z of [-.32,0,.32])bar(w,warm,i*1.03,.76,z,.018,.44,.075)
@@ -285,7 +285,7 @@ export const MORE={
   block(p,sandDark,0,.16,0,1.15,.32,.8)
   block(p,gold,0,.31,0,1.2,.1,.84)
   const w=part(0,.66,0,{at:.28,rise:true,fall:'crumble'})
-  block(w,wood,0,.43,0,1.04,.86,.63)
+  block(w,wood,0,.42,0,1.03,.84,.62)
   for(let k=0;k<3;k++)block(w,k%2?K.tile:K.cloth,0,.19+.23*k,0,1.055,.215,.646)
   for(const y of [.07,.79])block(w,gold,0,y,0,1.1,.14,.68)
   for(const i of sides)block(w,gold,i*.806,.43,0,.098,.845,.69)
@@ -297,7 +297,7 @@ export const MORE={
   const l=part(0,1.537,-.68,{at:.51}),lid=joint(l)
   // 弧頂金箍沿前後收窄，左右保持等寬
   for(const [x,w,h,c] of [[0,1.07,.72,K.tile],...[-.81,0,.81].map(x=>[x,.104,.75,gold])]){
-   let y=0,l=.68
+   let y=c===gold?-.005:0,l=.68 // 金箍底面和箱蓋錯開，開蓋時才不會閃爍
    for(const [v,r] of [[.27,.99],[.65,.8],[.91,.46],[1,.18]]){
     const a=r*(c===gold?.699:.68)
     K.frustum(lid,c,x,y,v*h,.68,w,l,w,a)

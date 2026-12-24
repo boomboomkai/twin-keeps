@@ -181,7 +181,7 @@ export const MORE={
   for(let i=0;i<5;i++)leafShape(K,crown,Math.sin(i*tau/5)*.35,.35,Math.cos(i*tau/5)*.25,.35,1.2,Math.sin(i*tau/5)*.6)
   const gates=sides.map(i=>{const j=K.joint(root,i*.28,0,1);leafShape(K,j,0,.35,0,.16,.7,-i*.3,wood);return j})
   for(const i of sides){const j=stem(K,i*.92,.25,.49,.08,.48);leafShape(K,j,i*.08,.6,0,.2,.5,-i*.6,lime)}
-  ribbon(K,-.87,.86,-.64)
+  ribbon(K,-.87,.31,-.64,1.2)
   return {top:3.2,plant:true,live(t){face.scale.x=1+.025*Math.sin(t*2);crown.rotation.z=.035*Math.sin(t*2)},act(a){gates.forEach((j,i)=>j.rotation.z=(i?1:-1)*a)}}
  },
  e_unicorn(K){
@@ -194,7 +194,7 @@ export const MORE={
   arch(K,archJ,gold,.64,.87,0,.12)
   K.form(archJ,gold,0,1.95,0,.14,.68,.14,7,K.P.tip)
   const gate=K.joint(archJ,-.65,0,.06)
-  for(const y of [.22,.52])K.bar(gate,wood,.65,y,0,.65,.09,.06)
+  for(const y of [.22,.52])K.bar(gate,wood,.65,y,0,.65,.09,.045)
   for(const x of [.2,.65,1.1])K.bar(gate,K.cloth,x,.4,.02,.07,.68,.04)
   for(const i of sides){
    const fence=K.part(i*1.05,.31,.3,{at:.3,rise:true,fall:'topple'})
@@ -208,7 +208,7 @@ export const MORE={
  e_horn(K){
   garden(K)
   const p=K.part(0,.32,-.2,{at:.12,rise:true,fall:'crumble'})
-  K.form(p,ivory,0,.56,0,.57,1.12,.6,8)
+  K.form(p,ivory,0,.63,0,.57,1.26,.6,8)
   const open=K.doors(p,.02,.62,.29,.9,moon,ivory,gold)
   roof(K,0,1.55,-.2,.86,.87)
   const heads=sides.map(i=>{
@@ -219,7 +219,7 @@ export const MORE={
   })
   const crescent=K.part(0,2.49,-.2,{at:.85,rise:true,fall:'float'})
   arch(K,crescent,gold,.37,.05,0,.07,-2.7,1.4)
-  ribbon(K,-.93,1.61,-.65);ribbon(K,.93,1.61,-.65)
+  ribbon(K,-.93,.31,-.65,1.95);ribbon(K,.93,.31,-.65,1.95)
   return {top:3.35,plant:true,act:open,live(t){heads.forEach((j,i)=>j.rotation.z=(i?1:-1)*.018*Math.sin(t*2))}}
  },
  e_thorn(K){
@@ -236,7 +236,7 @@ export const MORE={
   K.form(head,deep,0,0,.37,.19,.34,.08,8,K.P.ball)
   const thorn=K.joint(head,0,0,.46)
   K.form(thorn,ivory,0,0,0,.09,.62,.09,5,K.P.tip,0,Math.PI/2)
-  ribbon(K,-.6,1.45,-.4)
+  ribbon(K,-.6,.31,-.4,1.79)
   return {top:3.35,plant:true,attack:true,live(t,aim){head.rotation.y=aim??.4*Math.sin(t);thorn.visible=true},act(a,u,aim){
    head.rotation.y=aim??.4;head.rotation.x=u>.5?-.12*Math.exp(-(u-.5)*13):.07*a
    const shot=Math.max(0,(u-.5)*2);thorn.position.z=.46-.2*a+shot*1.2
@@ -272,7 +272,7 @@ export const MORE={
    leafShape(K,t,i*.62,1.82,0,.3,.85,-i*.75)
   }
   K.form(t,deep,0,.78,.15,.67,1.32,.1,6,[[-.5,0],[-.05,1],[.3,1],[.5,.6]])
-  for(let i=0;i<9;i++)K.bar(t,gold,(i%3-1)*.23,.19+(i/3|0)*.11,.6,.12,.1,.11,0,8)
+  for(let i=0;i<9;i++)K.bar(t,gold,(i%3-1)*.23,.06+(i/3|0)*.11,.6,.12,.1,.11,0,8)
   const lid=K.joint(t,0,1.57,.32)
   for(const i of sides)K.form(lid,wood,i*.25,-.41,.06,.3,.9,.09,6,[[-.5,0],[.08,1],[.4,1],[.5,.5]])
   K.form(lid,moon,0,-.4,.2,.15,.33,.07,6,K.P.ball)
