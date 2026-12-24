@@ -17,13 +17,15 @@ export class AI {
     if (s.winner !== null) return
     if (this.round !== s.round) {
       this.round = s.round
-      this.next = [24, 14, 6][level]
+      this.next = [24, 14, 6][level] * (s.mode?.enemyPace?.[0] ?? 1)
       this.savings = 1 + Math.floor(s.random() * 3)
       this.economyFirst = s.random() < 0.5
       this.upgradeFirst = s.random() < 0.32
     }
     if (s.time < this.next) return
-    this.next = s.time + [26, 13, 7][level]
+    // 關卡可以讓敵方開場先慢慢來：[倍率, 到第幾秒為止]。
+    const pace = s.mode?.enemyPace
+    this.next = s.time + [26, 13, 7][level] * (pace && s.time < pace[1] ? pace[0] : 1)
 
     const forest = s.races.includes('elf')
     const cards = RACES[s.races[side]].build

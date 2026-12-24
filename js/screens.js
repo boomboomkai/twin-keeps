@@ -1,4 +1,4 @@
-import {CAMPAIGN,ENDLESS,EVENTS,ART,ACHIEVEMENTS,totalStars} from './modes.js'
+import {CAMPAIGN,PER,ENDLESS,EVENTS,ART,ACHIEVEMENTS,totalStars} from './modes.js'
 import {finish,saveRecords} from './records.js'
 import {RACES,HEROES} from './data.js'
 import {raceCards} from './menu.js'
@@ -42,6 +42,8 @@ export class Screens{
     this.menu.page()
     this.ui.pending=null
     this.menu.home(this.ui.records,totalStars(this.ui.records),CAMPAIGN.length*3)
+    // 快打到第二章才先載入它的底圖。
+    if(this.unlock||this.ui.records.stars[PER-3][0])this.page2??=['tall','wide'].map(k=>Object.assign(new Image(),{src:'ui/atlas2-'+k+'.webp'}))
   }
   setup(kind){
     this.ui.pending=null
@@ -67,21 +69,24 @@ export class Screens{
       this.ui.begin(blue,enemy,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
     }
   }
-  campaign(){
+  campaign(played){
     const d=$('atlas'),r=this.ui.records
     const at=r.stars.findIndex(row=>!row[0])
-    let kind
+    // 剛打完哪一章就停在哪一章（打贏章末就翻到下一章）；從首頁進來是目前進度那一章。
+    const focus=played&&!(played%PER===0&&at===played)?played-1:at<0?CAMPAIGN.length-1:at
+    let kind,page=Math.floor(focus/PER)
     const draw=()=>{
       const now=innerHeight>innerWidth?'tall':'wide'
       if(now!==kind){
         kind=now
-        d.innerHTML=atlas(kind,r.stars,at,this.unlock)
+        d.innerHTML=atlas(kind,r.stars,at,this.unlock,page)
         d.querySelector('.top button').onclick=()=>d.close()
         d.querySelector('#feats').onclick=()=>this.records()
-        d.querySelectorAll('#trail button').forEach((b,i)=>b.onclick=()=>this.mission(i))
+        d.querySelector('#turn').onclick=()=>{page=1-page;kind=null;draw()}
+        d.querySelectorAll('#trail button').forEach((b,i)=>b.onclick=()=>this.mission(page*PER+i))
       }
       // 目前關卡移到畫面中間；轉向後重算一次。
-      const flag=d.querySelectorAll('#trail button')[at<0?9:at]
+      const flag=d.querySelectorAll('#trail button')[Math.floor(at/PER)===page?at%PER:at<0||at>page*PER?PER-1:0]
       flag.scrollIntoView({block:'center',inline:'center'})
     }
     if(!d.open)d.showModal()
@@ -110,12 +115,29 @@ export class Screens{
     const d=open('book',`<h2>戰績</h2><div class="paper"><div class="cells three">
       ${[['勝場',r.wins],['目前連勝',r.streak],['最高連勝',r.bestStreak],['最快勝利',r.fastest?clock(r.fastest):'尚無'],['無盡最高',r.wave+' 波'],['闖關星數',totalStars(r)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
       <p id="hint" aria-live="polite">點徽章查看取得方式</p></div><h3>徽章<small>${r.badges.length}／${ACHIEVEMENTS.length}</small></h3><div id="medals">
-      ${ACHIEVEMENTS.map(a=>`<button class="${r.badges.includes(a.id)?'gold':'dim'}">${icon('badges',a.icon)}${a.name}</button>`).join('')}</div>`)
+      ${ACHIEVEMENTS.map(a=>`<button class="${r.badges.includes(a.id)?'gold':'dim'}">${icon('badges',a.icon)}${a.name}</button>`).join('')}</div>
+      ${window.__crash.list.length?`<div class="paper faults"><p>這台裝置有 ${window.__crash.list.length} 筆錯誤紀錄</p><button id="copyFaults">複製錯誤紀錄</button></div>`:''}`)
+    if($('copyFaults'))$('copyFaults').onclick=e=>this.copyErrors(e.currentTarget)
     d.querySelectorAll('#medals button').forEach((b,i)=>b.onclick=()=>{
       const a=ACHIEVEMENTS[i]
       $('hint').textContent=a.name+' · '+a.description
       $('hint').scrollIntoView({block:'nearest'})
     })
+  }
+  // 不能用剪貼簿時改用選取文字的老方法。
+  async copyErrors(button){
+    const text=window.__crash.report()
+    let ok=true
+    try{await navigator.clipboard.writeText(text)}catch{
+      const box=document.createElement('textarea')
+      box.value=text
+      box.readOnly=true
+      button.after(box)
+      box.select()
+      ok=document.execCommand('copy')
+      if(ok)box.remove()
+    }
+    button.textContent=ok?'已複製':'請長按上面的文字複製'
   }
   reset(){
     this.message=null

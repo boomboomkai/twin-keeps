@@ -32,6 +32,7 @@ export function lookFor(map,mode){
   if(mode?.kind==='endless')return {theme:'waste'}
   if(mode?.kind!=='campaign')return {theme:map.theme}
   const n=mode.level
+  if(n>10)return {theme:map.theme,mood:mode.mood}
   return {theme:n<5?'field':n<9?'forest':'waste',mood:{3:'dusk',6:'fog',7:'blood'}[n]}
 }
 

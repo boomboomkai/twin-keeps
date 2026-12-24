@@ -126,7 +126,7 @@ export const HEROES = {
     appear:60,revive:45,enter:1.5,attackContact:.62,attackDuration:1.65,death:2.5,
     pressureDepth:0,pressureWeight:10,
     skills:[
-      {name:'聖光震擊',description:'範圍傷害與短暈眩',cd:16,contact:.8,duration:1.6,radius:2.6,damage:75,stun:1.2,minTargets:2},
+      {name:'聖光震擊',description:'範圍傷害與短暫暈眩',cd:16,contact:.8,duration:1.6,radius:2.6,damage:75,stun:1.2,minTargets:2},
       {name:'鼓舞',description:'附近友軍移動與攻擊加速',cd:22,contact:.7,duration:1.4,radius:4.5,buff:6,haste:1.2,minTargets:3,enemyRadius:7}
     ]},
   mor: {name:'霜骨巫王 莫爾',short:'莫爾',race:'undead',hp:1300,atk:'magic',dmg:[60,80],

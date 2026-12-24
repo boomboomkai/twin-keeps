@@ -125,7 +125,7 @@ export class UI {
       this.guide(0)
       $('hud').hidden=true
       $('title').hidden=false
-      if(sim.mode?.kind==='campaign')this.screens.campaign()
+      if(sim.mode?.kind==='campaign')this.screens.campaign(sim.mode.level)
       else $('toBattle').focus()
     }
     $('again').onclick=()=>{

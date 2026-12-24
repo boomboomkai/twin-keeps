@@ -141,8 +141,9 @@ export class Music {
     this.source={name,node,gain}
     for(const k of this.buffers.keys())if(k!==name&&k!==next)this.buffers.delete(k)
     if(name==='menu')return
-    // 依序抓，不和正在播的搶頻寬；勝負曲只抓檔案，要用時再解碼。
+    // 開場先把頻寬讓給模型，二十秒後才依序抓後面要用的；勝負曲只抓檔案，要用時再解碼。
     try{
+      if(next&&!this.files.has(next))await new Promise(ok=>setTimeout(ok,20000))
       if(next&&this.name===name)await this.load(next)
       for(const k of ['victory','defeat'])if(LOOPS[name]&&this.name===name)await this.fetch(k)
     }catch{}

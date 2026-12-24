@@ -3,7 +3,7 @@ import {EFFECTS,FAR,ss} from './hero_fx.js'
 
 // 英雄的 Blender 模型（art/heroes/anim/run_game.sh 輸出）。
 // 有英雄的對戰開始時才下載；還沒下載完就先用 models_hero*.js 的方塊版。
-const VERSION=49,FADE=.13 // 換模型檔時 VERSION 要加一，避免瀏覽器混用新舊檔；FADE：換動作時的銜接秒數
+const VERSION=50,FADE=.13 // 換模型檔時 VERSION 要加一，避免瀏覽器混用新舊檔；FADE：換動作時的銜接秒數
 const loaded={},loading={}
 export const heroReady=kind=>!!loaded[kind]
 export function loadHero(kind){
@@ -14,7 +14,7 @@ export function loadHero(kind){
       if(!r.ok)throw Error(name+' '+r.status)
       return r
     }
-    const [meta,bin]=await Promise.all([get(kind+'.json').then(r=>r.json()),get(kind+'.bin').then(r=>r.arrayBuffer())])
+    const [meta,bin]=await Promise.all([get(kind+'.json').then(r=>r.json()),get(kind+'.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())])
     const parts=meta.parts.map(p=>{
       const at=(Type,n,offset,norm)=>new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Type(bin,p.v,p.verts*36/Type.BYTES_PER_ELEMENT),36/Type.BYTES_PER_ELEMENT),n,offset/Type.BYTES_PER_ELEMENT,norm)
       const index=new T.BufferAttribute(new Uint16Array(bin,p.i,p.index),1)
@@ -31,7 +31,7 @@ export function loadHero(kind){
       })
     })
     loaded[kind]={meta,parts,anim:new Int16Array(bin,meta.anim,meta.frames*meta.bones.length*12)}
-  })().catch(e=>{loading[kind]=null;console.warn('英雄模型下載失敗，先用簡易造型',kind,e)})
+  })().catch(e=>{loading[kind]=null;globalThis.__crash?.note('英雄模型下載失敗',kind+' '+e.message)})
 }
 
 const SCALE=new T.Matrix4().makeScale(4,4,4) // 頂點以 4 為單位壓成整數

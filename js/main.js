@@ -32,7 +32,13 @@ function start(blue,red,level,teach=false,mode=null){
   round=0
   ui.showGame(teach)
 }
-let last=performance.now(),sample=last,frames=0
+let last=performance.now(),sample=last,frames=0,beat=0,failed=0
+// 記下出錯時正在玩什麼，方便重現。
+const crash=window.__crash
+crash.scene=()=>ui.menu?'在選單':`${sim.mode?.kind||'battle'} 第${sim.mode?.level||sim.round}關局，地圖 ${sim.map.id}，${sim.races.join(' 對 ')}，${ui.difficulty}，第 ${Math.floor(sim.time)} 秒，${sim.units.length} 人，每秒 ${view.fps||'?'} 幀，${ui.speed} 倍速`
+addEventListener('visibilitychange',()=>{if(document.hidden)crash.live(null)})
+document.querySelector('#copyBroken').onclick=e=>ui.screens.copyErrors(e.currentTarget)
+document.querySelector('#reload').onclick=()=>location.reload()
 const meter=document.createElement('output')
 if(flags.get('debug')==='1'){
   window.__game={records:ui.records,startMode:(kind,arg)=>ui.screens.play(kind,arg),sim,view,ui,music,sound,feel:view.feel,tutorial:{step(n){
@@ -54,7 +60,22 @@ function score(){
   danger||=sim.castles.some(c=>c.hp<RULES.castleHp*.3)
   return battleTrack(sim,danger)
 }
+// 單一格出錯就記下來、繼續下一格；連續一秒都出錯才請玩家重新開始。
 function frame(now){
+  requestAnimationFrame(frame)
+  try{
+    draw(now)
+    failed=0
+  }catch(e){
+    crash.note('畫面更新出錯',e)
+    if(++failed===60){
+      crash.live(null)
+      document.querySelectorAll('dialog[open]').forEach(d=>d.close())
+      document.querySelector('#broken').showModal()
+    }
+  }
+}
+function draw(now){
   const ms=now-last,dt=Math.min(.5,ms/1000)
   last=now
   meter.hidden=ui.menu
@@ -97,6 +118,9 @@ function frame(now){
   }else sample=now
   if(!intro&&ui.menu)music.prepare(ui.screens.track||'battle_'+ui.screens.choices[0])
   if(!intro)music.play(score(),ui.menu||sim.winner!==null||!ui.paused?1:.35)
-  requestAnimationFrame(frame)
+  if(now-beat>5000){
+    beat=now
+    crash.live(ui.menu||sim.winner!==null||document.hidden?null:crash.scene())
+  }
 }
 requestAnimationFrame(frame)

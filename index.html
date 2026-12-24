@@ -7,6 +7,7 @@
 document.documentElement.classList.toggle('tall',matchMedia('(orientation:portrait)').matches)
 document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 </script>
+<script src="js/crash.js"></script>
 <title>雙城戰線</title>
 <meta name="description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">
 <meta name="theme-color" content="#4a2a18">
@@ -53,6 +54,7 @@ document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 <dialog id="atlas" aria-label="闖關地圖"></dialog>
 <dialog class="wood" id="book"></dialog>
 <dialog class="wood" id="mission"></dialog>
+<dialog class="wood" id="broken"><h2>遊戲出了點問題</h2><div class="paper"><p>這一局沒辦法繼續。錯誤紀錄存在這台裝置上，複製後傳給我們，就能找出原因。</p></div><button id="copyBroken">複製錯誤紀錄</button><button class="gold" id="reload">重新開始</button></dialog>
 <div id="hud" hidden>
 <button class="sound"></button>
 <header class="wood">

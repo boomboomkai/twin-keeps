@@ -26,7 +26,7 @@ export class Sim {
   }
   reset(blue,red,seed,mode=null) {
     // 地圖是唯讀設定，不列入每局序列化的動態狀態。
-    Object.defineProperty(this,'map',{value:mapFor(mode?.kind?null:mode?.map),configurable:true})
+    Object.defineProperty(this,'map',{value:mapFor(mode?.map),configurable:true})
     delete this.mode
     delete this.special
     if(mode)this.mode=mode
@@ -83,7 +83,7 @@ export class Sim {
       this.events.length=0
     }
     // 未開啟時不增加狀態欄位，保留既有模式的完整狀態雜湊。
-    if(this.mode?.heroes===true&&!this.mode.kind)
+    if(this.mode?.heroes===true&&[undefined,'campaign'].includes(this.mode.kind))
       this.heroes=this.races.map((race,side)=>{
         const type=Object.keys(H).find(k=>H[k].race===race)
         return {side,type,unit:null,at:H[type].appear}

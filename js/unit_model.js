@@ -36,7 +36,7 @@ const build=(bin,list,flat)=>list.map((p,n)=>p&&['blue','red'].map((_,side)=>{
 }))
 // 先下載精簡模型＋動作就能上場；full 才另外下載近看用的完整模型（手機不需要）。
 export async function loadUnit(kind,{full=false,base=HOME}={}){
-  await (loading[kind]||=load(kind,base).catch(e=>{loading[kind]=null;console.warn('兵種模型下載失敗，先用簡易造型',kind,e)}))
+  await (loading[kind]||=load(kind,base).catch(e=>{loading[kind]=null;globalThis.__crash?.note('兵種模型下載失敗',kind+' '+e.message)}))
   const d=loaded[kind]
   if(full&&d)await (d.fetching||=get(kind+'_full.bin',base).then(unzip).then(bin=>{d.full=build(bin,d.meta.parts)}).catch(()=>{d.fetching=null}))
 }
@@ -94,7 +94,7 @@ function patch(material,U,mode,flat){
 export class UnitSquad{
   constructor(kind,scene,side,{shadows=false,max=300}={}){
     const {meta,low,shade,tex}=this.data=loaded[kind]
-    this.max=max;this.side=side;this.count=0;this.scene=scene;this.state=new Map();this.tick=0
+    this.kind=kind;this.max=max;this.side=side;this.count=0;this.scene=scene;this.state=new Map();this.tick=0
     this.low=true // 近看用完整模型、人多或手機用精簡模型、人海再換更輕的，共用站位與姿勢資料
     const U={boneTex:{value:tex},unit:{value:meta.unit},edgeColor:{value:new T.Color(...meta.death.edge)}}
     this.lit=patch(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),U,'lit')
@@ -131,7 +131,7 @@ export class UnitSquad{
     if(this.count>=this.max)return
     this.count++
     const {meta}=this.data
-    if(!meta.clips[clip]||!Number.isFinite(t)){clip='idle';t=0} // 無效時間在 iPhone 會畫成最後一格（倒下）
+    if(!meta.clips[clip]||!Number.isFinite(t)){globalThis.__crash?.note('兵種動作無效',this.kind+' '+clip);clip='idle';t=0} // 無效時間在 iPhone 會畫成最後一格（倒下）
     const [first,n]=meta.clips[clip],L=meta.len[clip],loop=clip==='idle'||clip==='walk'
     t=loop?(t%L+L)%L:Math.min(Math.max(0,t),L)
     const row=first+Math.min(n-1,t*meta.fps)
