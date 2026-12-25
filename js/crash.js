@@ -1,7 +1,7 @@
 // 錯誤紀錄：只存在這台裝置，不會自動傳出去；玩家可以在「戰績」頁複製。
 // 用一般腳本最早載入，連其他檔案載不到、語法錯誤都記得到。
 (()=>{
-  const VERSION='v64',KEY='twin-keeps-errors',LIVE='twin-keeps-live',MAX=12
+  const VERSION='v65',KEY='twin-keeps-errors',LIVE='twin-keeps-live',MAX=12
   const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
   const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}
   const old=read(KEY)

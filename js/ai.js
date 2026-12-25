@@ -1,6 +1,6 @@
 import {routes} from './maps.js'
 import {allowed} from './modes.js'
-import { BUILDINGS as B, UNITS as U, HEROES, RACES, DAMAGE_TABLE as D } from './data.js'
+import { BUILDINGS as B, unitAt, HEROES, RACES, DAMAGE_TABLE as D } from './data.js'
 
 // 只讀取公開戰況。所有花費、施工與技能冷卻都由模擬器裁定。
 export class AI {
@@ -12,6 +12,7 @@ export class AI {
 
   step() {
     const { sim: s, side, level } = this
+    const unit = type => unitAt(type, s.difficulty) // 和戰場上套用倍率後的數值一致
     if (side && s.mode?.waves) return
     const can = key => key !== this.ban && allowed(s.mode,side,key)
     if (s.winner !== null) return
@@ -46,12 +47,12 @@ export class AI {
       if (u.air) air += weight
     }
     for (const b of s.buildings) {
-      if (b.side !== side && B[b.type].unit) count(U[B[b.type].unit], level ? 60 / U[B[b.type].unit].spawn : 1)
+      if (b.side !== side && B[b.type].unit) count(unit(B[b.type].unit), level ? 60 / unit(B[b.type].unit).spawn : 1)
     }
     for (const e of s.units) {
       if (e.side === side || e.hp <= 0) continue
       enemies++
-      count(U[e.type]||HEROES[e.type], 1)
+      count(unit(e.type)||HEROES[e.type], 1)
       const depth = side ? e.x : -e.x
       if (depth > 0 && e.hp <= 700) kills++
       if (depth > 6) pressure[e.lane] += depth > 22 ? 2 : 1
@@ -151,7 +152,7 @@ export class AI {
 
     // 根據敵方的護甲與攻擊分布，估算輸出倍率、承傷倍率與對空能力。
     const score = (key, paid = 0) => {
-      const u = U[B[key].unit]
+      const u = unit(B[key].unit)
       let margin = 0
       for (const a in armor) margin += armor[a] * D[u.atk][a]
       for (const a in attack) margin -= attack[a] * D[a][u.armor]
@@ -198,7 +199,7 @@ export class AI {
       for (const b of camps) {
         if (b.remaining > 0 || b.timer < 4) continue
         for (const key of B[b.type].upg || [])
-          if (can(key) && (!improve || (b.timer >= 8 && B[key].cost <= s.gold[side] && !(air && U[B[key].unit].noAir)))) {
+          if (can(key) && (!improve || (b.timer >= 8 && B[key].cost <= s.gold[side] && !(air && unit(B[key].unit).noAir)))) {
             // 平穩時也存錢買高階兵，急守時避免重置出兵倒數。
             const bonus = (improving ? 1.5 : 0.1) + (level && B[key].cost >= 230 ? 0.55 : 0)
             choices.push({ key, b, value: score(key, b.spent) + (improve ? 2 : active ? -0.55 : bonus) })

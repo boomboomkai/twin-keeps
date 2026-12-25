@@ -108,6 +108,21 @@ export const RACES = {
 };
 const elfCards=RACES.elf.build.flatMap(key=>[key,...(BUILDINGS[key].upg||[])])
 export const elfUnits=new Set(elfCards.map(key=>BUILDINGS[key].unit).filter(Boolean))
+// 依對戰強度調整整個陣營的兵（攻擊力、生命），雙方都套用；沒列出的強度與陣營維持原值。
+// 英雄、建築、塔、治療量、造價和出兵間隔不受影響。
+export const LEVEL_POWER={
+  簡單:{elf:{dmg:1.05,hp:1.05}},
+  困難:{elf:{dmg:1.05,hp:1.05}},
+}
+const racesOf={elf:elfUnits}
+// 先算好每種強度的兵種數值，UNITS 本身不動，換強度也就不會殘留。
+const POWERED=Object.fromEntries(Object.entries(LEVEL_POWER).map(([level,races])=>[level,
+  Object.fromEntries(Object.entries(races).flatMap(([race,{dmg,hp}])=>[...racesOf[race]].map(type=>{
+    const u=UNITS[type]
+    return [type,{...u,hp:Math.round(u.hp*hp),dmg:u.dmg.map(n=>n*dmg),power:dmg}]
+  })))]))
+// 這個強度下的兵種數值；power 是攻擊力倍率，沒有調整的兵種就是原本的 UNITS。
+export const unitAt=(type,level)=>POWERED[level]?.[type]??UNITS[type]
 export function buildingModel(type,race){
   if(type==='castle')return {kingdom:'castle_k',undead:'castle_u',elf:'castle_e'}[race]
   if(type==='chest')return {undead:'chest_u',elf:'e_vault'}[race]||type

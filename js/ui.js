@@ -5,7 +5,7 @@ import {loadRecords} from './records.js'
 import {Tutorial} from './tutorial.js'
 import {laneAt} from './maps.js'
 import {MINI} from './scenery.js'
-import {buildingModel,RACES,HEROES, BUILDINGS as B, UNITS as U, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
+import {buildingModel,RACES,HEROES, BUILDINGS as B, UNITS as U, unitAt, RULES as R, DAMAGE_TABLE as D, ARMOR_NAMES as armor, ATTACK_NAMES as attack, BUILDING_DEF} from './data.js'
 
 const $ = id => document.getElementById(id)
 const write = (node, value) => { if (node.textContent !== String(value)) node.textContent = value }
@@ -16,6 +16,8 @@ const art = (type,side) => `ui/b/${buildingModel(type,side.race)}_${side.team?'r
 const face = (type,side) => `<img src="${art(type,side)}" alt="" draggable="false">`
 const RESCUE=`<h3><i class="i horn"></i><span>緊急救援</span></h3><div class="paper"><p>對我方半場的敵兵造成 ${R.rescueDamage} 傷害。</p><p>每局只能用一次，留到主城危險時再按。</p></div>`
 const heroSkill=d=>d.heal?'附近友軍回復 '+d.heal+' 生命':d.damage?'範圍傷害 '+d.damage+' · '+(d.stun?'暈眩 '+d.stun+' 秒':'緩速 '+pct(d.slow)+' · '+d.slowDuration+' 秒'):d.count?'召喚 '+d.count+' 隻骷髏兵':'友軍攻移速 ×'+d.haste+' · '+d.buff+' 秒'
+let field // 目前的對戰；兵種資訊顯示這個強度套用倍率後的數值
+const unitOf=type=>unitAt(type,field?.difficulty)
 function counter(atk) {
   const group = (sign,title,cls) => {
     const list=Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => `<span>${armor[key]} ×${v}</span>`).join('')
@@ -27,7 +29,7 @@ function counter(atk) {
 function cells(u,next){
   const list=d=>[
     ...(d.armor?[['生命',d.hp],['護甲',armor[d.armor]+' '+d.def]]:[]),
-    ['攻擊',d.dmg.join('～')],['類型',attack[d.atk]],['間隔',d.cd+' 秒'],['射程',d.range],
+    ['攻擊',d.dmg.map(Math.round).join('～')],['類型',attack[d.atk]],['間隔',d.cd+' 秒'],['射程',d.range],
     ...(d.armor?[['移速',d.speed]]:[]),...(d.armor&&d.spawn?[['出兵',d.spawn+' 秒']]:[])
   ]
   const after=next?Object.fromEntries(list(next)):{}
@@ -51,17 +53,17 @@ const tags=list=>list.length?'<ul class="traits">'+list.map(t=>'<li>'+t+'</li>')
 const stats=(u,next)=>(u.armor?`<h4>${u.name}${next?`<em>${next.name}</em>`:''}</h4>`:'')+cells(u,next)+tags(traits(u))+counter(u.atk)
 // 有數值的建築直接在同一張表上比較，只另外列出升級才有的能力。
 function compare(b,next){
-  const a=U[b.unit]||(b.atk&&b),z=U[next.unit]||(next.atk&&next)
+  const a=unitOf(b.unit)||(b.atk&&b),z=unitOf(next.unit)||(next.atk&&next)
   if(!a||!z)return describe(b)+`<h4 class="after">升級後 ${next.name}</h4>`+describe(next)
   const old=traits(a),fresh=traits(z).filter(t=>!old.includes(t))
   return stats(a,z)+(fresh.length||a.atk!==z.atk?`<h4 class="after">升級後</h4>${tags(fresh)}${a.atk!==z.atk?counter(z.atk):''}`:'')
 }
 function describe(b) {
   if (b.skill==='spring') return `每 ${b.cd} 秒為我方半場的所有友軍各恢復 ${b.pulse} 點生命。多座共用冷卻，無法治療建築。`
-  if (b.unit) return stats(U[b.unit])
+  if (b.unit) return stats(unitOf(b.unit))
   if (b.skill === 'cannon') return `<p>每 ${b.cd} 秒轟擊隨機敵方建築，無建築時轟擊主城。傷害 ${b.dmg.join('～')}，濺射半徑 ${b.splash}。</p>`+(b.atk?counter(b.atk):'')
   if (b.atk) return stats(b)
-  if (b.skill === 'raise') return `每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。<br>${stats(U.skeleton)}`
+  if (b.skill === 'raise') return `每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。<br>${stats(unitOf('skeleton'))}`
   return `第一座提高收入 ${pct(R.chestBonus)}，後續每座的加成為上一座的 ${pct(R.chestDecay)}。上限 ${R.chestMax} 座，造價不計入收入。`
 }
 const nameOf = (key,race) => B[key][race] || B[key].name
@@ -71,6 +73,7 @@ function details(key,race) {
 }
 export class UI {
   constructor(sim, view, start) {
+    field=sim
     Object.assign(this, {sim, view, start, menu:true, paused:false, speed:1, buildKey:null})
     try{this.pace=[1,2,3].find(n=>n===Number(localStorage.getItem('twin-keeps-speed')))||1}catch{this.pace=1}
     this.cards=new Map()
@@ -317,7 +320,7 @@ export class UI {
     return ()=>{const was=long;long=false;return was}
   }
   panel(){
-    const a=this.selected,s=this.sim,b=B[a.type],u=U[a.type], own=a.side===0 && b, up=own && b.upg?.[0]
+    const a=this.selected,s=this.sim,b=B[a.type],u=unitOf(a.type), own=a.side===0 && b, up=own && b.upg?.[0]
     const info=$('info'),tag=`<small class="team ${a.side?'red':'blue'}">${a.side?'敵方':'我方'}</small>`
     info.hidden=false
     if(a.hero){

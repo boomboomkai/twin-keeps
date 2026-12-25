@@ -1,7 +1,7 @@
 import {mapFor,nearestLane,routes,laneAt} from './maps.js'
 import {allowed,EVENTS,eventDraw,wavePlan,reach as effectiveRange} from './modes.js'
 import {resetStats,stats} from './records.js'
-import {RULES as R, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF, HEROES as H} from './data.js'
+import {RULES as R, RACES, BUILDINGS as B, UNITS as U, DAMAGE_TABLE, ARMOR_FACTOR, BUILDING_DEF, HEROES as H, unitAt} from './data.js'
 
 export const DT = 1/20
 export function tax(gross) {
@@ -21,12 +21,14 @@ const unitData = type => U[type] || H[type]
 function alive(a){return a.hp>0}
 
 export class Sim {
-  constructor(blue='kingdom',red='undead',seed=1,mode=null) {
-    this.reset(blue,red,seed,mode)
+  constructor(blue='kingdom',red='undead',seed=1,mode=null,difficulty) {
+    this.reset(blue,red,seed,mode,difficulty)
   }
-  reset(blue,red,seed,mode=null) {
+  reset(blue,red,seed,mode=null,difficulty) {
     // 地圖是唯讀設定，不列入每局序列化的動態狀態。
     Object.defineProperty(this,'map',{value:mapFor(mode?.map),configurable:true})
+    // 強度（簡單／普通／困難）決定兵種倍率，整場三局都相同；不給就是原值。
+    Object.defineProperty(this,'difficulty',{value:difficulty,configurable:true})
     delete this.mode
     delete this.special
     if(mode)this.mode=mode
@@ -222,7 +224,7 @@ export class Sim {
   }
   spawn(side,type,x,z,lane=nearestLane(this.map,z,x)){
     const d=unitData(type)
-    const u=this.entity(side,type,x,z,d.hp,H[type]?.radius??(type==='golem'?.58:type==='skeleton'?.34:.5))
+    const u=this.entity(side,type,x,z,unitAt(type,this.difficulty)?.hp??d.hp,H[type]?.radius??(type==='golem'?.58:type==='skeleton'?.34:.5))
     Object.assign(u,{lane,armor:d.armor,def:d.def,air:!!d.air,target:null,
       expires:this.time+(d.life||Infinity),raiseAt:this.time+(d.raise||Infinity),
       poison:0,poisonTicks:0,stun:0,slow:0,slowUntil:0,dx:0,dz:0,joining:Math.abs(z-laneZ(this.map,x,lane))>1})
@@ -286,6 +288,7 @@ export class Sim {
       roll+=d.bash[1]
       if(unitData(t.type))t.stun=Math.max(t.stun,this.time+d.bash[2])
     }
+    roll*=unitAt(a.type,this.difficulty)?.power??1 // 只有兵種有倍率，塔和英雄是 1
     if(unitData(a.type)&&this.mode?.damageFactor)roll*=this.mode.damageFactor
     const dealt=Math.min(t.hp,damage(roll,d.atk||'siege',t.armor,t.def+t.aura))
     if(d.proj==='moon'||d.proj==='thorn'||d.proj==='arrow'&&U[a.type])this.emit('impact',a,t)

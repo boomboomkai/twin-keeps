@@ -24,7 +24,7 @@ ui.sound=sound
 let bots=[], accumulator=0, round=0, danger=false
 function start(blue,red,level,teach=false,mode=null){
   ui.difficulty=level
-  sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0],mode)
+  sim.reset(blue,red,crypto.getRandomValues(new Uint32Array(1))[0],mode,level)
   sim.heroes?.forEach(h=>loadHero(h.type))
   loadTroops(sim.races,view.low)
   view.setMap(sim.map)
