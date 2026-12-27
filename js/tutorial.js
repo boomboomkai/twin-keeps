@@ -27,7 +27,7 @@ export class Tutorial {
     delete this.sim.heroes
     this.cards=RACES[this.sim.races[0]].build.filter(camp)
     this.first=this.soldier=this.walk=null
-    this.upgraded=this.warned=this.late=false
+    this.upgraded=this.warned=this.late=this.peeked=false
     this.resume=0
     this.go(1)
   }
@@ -109,8 +109,12 @@ export class Tutorial {
       if(!other||this.debugStep===4){
         // 選好卡片後改教下一個動作，不然玩家會停在這裡。
         if(camp(ui.buildKey)&&ui.buildKey!==this.first)return this.show(t('點綠色空地，蓋第二種兵營','Tap a green plot for your new barracks.'),'slots')
-        const k=this.cards.find(t=>t!==this.first),lack=Math.ceil(B[k].cost-gold)
+        // 優先教有「剋制」記號的卡片，挑最便宜的。
+        const others=this.cards.filter(t=>t!==this.first)
+        const best=others.filter(t=>ui.strong?.has(t)).sort((a,b)=>B[a].cost-B[b].cost)[0]
+        const k=best||others[0],lack=Math.ceil(B[k].cost-gold)
         if(lack>0)return this.show(t(`再蓋一種兵營，還差${lack}金`,`Save ${lack} more gold for new barracks.`))
+        if(best)return this.show(t('有「剋制」記號的兵營，最會打現在的敵兵','Barracks marked "Strong" beat the enemy\'s troops.'),k)
         return this.show(t('再蓋一種兵營，用相剋打敗敵人','Try other barracks to counter enemy troops.'),k)
       }
       this.go(5)
@@ -129,6 +133,16 @@ export class Tutorial {
       }
       this.go(7)
     }
-    return this.age>=5?this.end():this.show(t('先贏兩局就獲勝，加油！','Win two rounds to take the match!'))
+    // 最後教看兵種資料；看過或等太久就收尾。
+    if(!this.peeked){
+      if(!ui.peeked&&this.age<12)return this.show(ui.mouse?t('滑鼠停在卡片上，看這種兵剋制誰','Hover over a card to see what it beats.'):t('長按卡片，看這種兵剋制誰','Hold a card to see what it beats.'),this.cards[0])
+      this.peeked=true
+      this.age=0
+    }
+    // 敵方已蓋兵營，就指出剋制它的卡片。
+    const best=this.cards.find(k=>ui.strong?.has(k))
+    if(this.age>=(best?10:5))return this.end()
+    if(best&&this.age<5)return this.show(t('有「剋制」記號的卡片，最會打現在的敵兵','Cards marked "Strong" beat the enemy\'s troops.'),best)
+    return this.show(s.winsNeeded>1?t('先贏兩局就獲勝，加油！','Win two rounds to take the match!'):t('攻破敵方主城就獲勝，加油！','Destroy the enemy Keep to win!'))
   }
 }

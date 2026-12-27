@@ -3,6 +3,7 @@ import {finish,saveRecords} from './records.js'
 import {RACES,HEROES} from './data.js'
 import {raceCards,difficultyName} from './menu.js'
 import {atlas} from './atlas.js'
+import {advice} from './advice.js'
 import {en,t} from './lang.js'
 
 const $=id=>document.getElementById(id)
@@ -36,7 +37,11 @@ export class Screens{
     $('toEndless').onclick=()=>this.setup('endless')
     $('leave').onclick=()=>this.home()
     $('records').onclick=()=>this.records()
-    $('next').onclick=()=>this.play('campaign',{level:ui.sim.mode.level+1,race:ui.sim.races[0]})
+    $('next').onclick=()=>{
+      if(!ui.sim.mode.lesson)return this.play('campaign',{level:ui.sim.mode.level+1,race:ui.sim.races[0]})
+      $('back').click()
+      this.campaign()
+    }
     this.home()
   }
   home(){
@@ -62,13 +67,15 @@ export class Screens{
     for(const id of ['result','mission','book','atlas'])$(id).close()
     if(kind==='campaign')this.ui.begin(blue,level.enemy,level.difficulty,false,level.mode)
     else if(kind==='endless')this.ui.begin(blue,ENDLESS.enemy,'普通',false,ENDLESS)
+    // 新手教學：平原、簡單、一局定勝負。
+    else if(arg.teach)this.ui.begin(blue,red,'簡單',true,{winsNeeded:1,lesson:true})
     else {
       const map=arg.map??this.choices[4]
       const mode=(arg.events??(events==='開'))?{eventsInterval:EVENTS.interval}:{}
       if(map!=='plain')mode.map=map
       const enemy=Object.hasOwn(RACES,arg.enemy)?arg.enemy:red
-      if(!arg.teach&&(arg.heroes??(this.choices[5]==='開')))mode.heroes=true
-      this.ui.begin(blue,enemy,difficulty,!!arg.teach,arg.teach||!Object.keys(mode).length?null:mode)
+      if(arg.heroes??(this.choices[5]==='開'))mode.heroes=true
+      this.ui.begin(blue,enemy,difficulty,false,Object.keys(mode).length?mode:null)
     }
   }
   campaign(played){
@@ -205,7 +212,8 @@ export class Screens{
       saveRecords(records)
     }
     const rows=[[t('擊殺','Kills'),'kills'],[t('出兵','Troops'),'spawned'],[t('兵營','Barracks'),'camps'],[t('總收入','Income'),'income'],[t('時間','Time'),'duration']]
-    let html=`<table><tr><th class="blue">${t('我方','You')}</th><th></th><th class="red">${t('敵方','Enemy')}</th></tr>`
+    let html=s.winner===1&&!m?.waves?`<p class="advice"><b>${t('建議','Tip')}</b>${advice(s)}</p>`:''
+    html+=`<table><tr><th class="blue">${t('我方','You')}</th><th></th><th class="red">${t('敵方','Enemy')}</th></tr>`
     for(const [title,k] of rows){
       const [a,b]=sides.map(x=>k==='duration'?clock(x[k]):Math.floor(x[k]))
       html+='<tr><td>'+a+'</td><th>'+title+'</th><td>'+b+'</td></tr>'
@@ -232,7 +240,8 @@ export class Screens{
     const over=m?.kind||s.wins.includes(s.winsNeeded)
     $('again').textContent=over?t('再戰一場','Play again'):t('下一局','Next round')
     if(!over)title.textContent=t(`${s.wins[0]} 比 ${s.wins[1]}，先贏 ${s.winsNeeded} 局獲勝`,`${s.wins[0]} - ${s.wins[1]} (first to ${s.winsNeeded})`)
-    const more=s.winner===0&&!!CAMPAIGN[i+1]
+    const more=s.winner===0&&(m?.lesson||!!CAMPAIGN[i+1])
+    $('next').textContent=m?.lesson?t('開始闖關','Start Campaign'):t('下一關','Next level')
     $('next').hidden=!more
     $('again').classList.toggle('gold',!more)
   }

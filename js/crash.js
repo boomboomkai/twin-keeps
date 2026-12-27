@@ -5,7 +5,7 @@
   if(!['en','zh'].includes(lang))try{lang=localStorage.getItem('twin-keeps-lang')}catch{}
   const en=lang==='en'||lang!=='zh'&&!/^zh/i.test(navigator.language)
   const t=(zh,english)=>en?english:zh
-  const VERSION='v66',KEY='twin-keeps-errors',LIVE='twin-keeps-live',MAX=12
+  const VERSION='v67',KEY='twin-keeps-errors',LIVE='twin-keeps-live',MAX=12
   const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
   const write=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}
   const old=read(KEY)

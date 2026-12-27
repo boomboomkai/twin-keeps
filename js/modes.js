@@ -28,7 +28,7 @@ export const CHAPTERS=[t('邊境烽火','Border Fires'),t('遠境征途','Far La
 export const CAMPAIGN=[
   [t('邊境初戰','First Clash'),'undead','簡單',t('摧毀敵方主城','Destroy the enemy Keep.'),{},t('6 分鐘內獲勝','Win within 6 min'),s=>s.duration<=360],
   [t('荒年','Famine'),'kingdom','簡單',t('我方 250 金，敵方 200 金','You start with 250 gold. The enemy gets 200.'),{startGold:[250,200]},t('不出售建築','Sell no buildings'),s=>!s.sold],
-  [t('屍潮','Dead Tide'),'undead','簡單',t('敵方只蓋荒墳系，出兵間隔縮短兩成','The enemy builds only Graves and their upgrades. Spawn times are 20% shorter.'),{allowed:[null,['d_zombie','d_choke','d_plague']],spawnFactor:[1,.8]},t('擊殺 80 個敵兵','Kill 80 foes'),s=>s.kills>=80],
+  [t('屍潮','Dead Tide'),'undead','簡單',t('敵方只出殭屍類的兵，而且出得比平常快','The enemy sends only zombie troops, and sends them faster than usual.'),{allowed:[null,['d_zombie','d_choke','d_plague']],spawnFactor:[1,.8]},t('3 分 30 秒內獲勝','Win within 3:30'),s=>s.duration<=210],
   [t('天空之影','Skyfall'),'kingdom','普通',t('敵方只蓋天翼棲所和火槍靶場','The enemy builds only Sky Roosts and Gun Ranges.'),{allowed:[null,['b_griff','b_marks']]},t('不蓋防禦塔','Build no towers'),s=>!s.built.some(k=>B[k].kind==='tower')],
   [t('死守城門','Hold Fast'),'undead','普通',t('撐過 5 分鐘。敵城無敵，敵方 800 金，我方 850 金','Survive 5 min. Enemy Keep is invincible. You get 850 gold, they get 800.'),{survive:300,invulnerable:[false,true],startGold:[850,800]},t('主城不受傷','Keep takes no damage'),s=>s.hp===s.maxHp],
   [t('濃霧谷','Fog Vale'),'kingdom','普通',t('遠程射程降至七成，最低 1.5','Ranged attacks lose 30% range, down to a minimum of 1.5.'),{rangeFactor:.7,minRange:1.5},t('最多蓋兩種兵營','Use at most 2 barracks types'),s=>s.types<=2],

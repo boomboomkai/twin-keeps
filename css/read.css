@@ -66,6 +66,11 @@ h3 mark{margin-left:auto;font:700 16px/1 軍書,sans-serif;color:#ffe27d;backgro
 /* 建築卡：價格改成金牌，買不起時只壓暗圖片，價格轉紅 */
 #deck .plate{background:linear-gradient(#1f0d0699,#1f0d0699),url(../ui/wood.webp) center/200px}
 #deck small{font-family:軍書,sans-serif;font-size:12.5px}
+/* 剋制敵方兵營的卡片：左上角綠色蠟封小牌。 */
+#deck em{grid-area:1/1;place-self:start;z-index:1;margin:calc(var(--card)*.3) 0 0 calc(var(--card)*.2);padding:2px 6px 3px;font:700 12.5px/1.1 軍書,sans-serif;color:#fffbe0;background:linear-gradient(#4fae4a,#23702f);border-radius:4px 10px 10px 4px;box-shadow:0 0 0 1.5px #f2c659,0 2px 3px #1a0a05a0;pointer-events:none}
+#deck em[hidden]{display:none}
+.advice{margin:0 0 7px;padding:7px 10px;text-align:left;font-size:15px;line-height:1.4;color:var(--ink);background:#fff3cf;border-left:4px solid #2f8a3a;border-radius:6px}
+.advice b{margin-right:.5em;color:#23702f}
 #deck strong,.tall #deck strong{font:700 14px/1 軍書,sans-serif!important;color:#ffe27d;-webkit-text-stroke:0;background:#210d05e8;padding:3px 7px 3px 4px;border-radius:11px;box-shadow:0 0 0 1px #d99a35;margin:0 calc(var(--card)*.32) 5px 0;gap:3px}
 #deck strong .i,.tall #deck strong .i{display:inline-block;width:15px;height:15px}
 #deck button.poor{filter:drop-shadow(0 4px 4px #1a0a0580)}
@@ -284,3 +289,12 @@ aside h3 span{white-space:nowrap}
 #broken{max-width:min(92vw,440px)}
 #broken button{width:100%;margin-top:8px}
 dialog textarea{width:100%;height:110px;font:12px/1.4 monospace;margin-top:8px}
+#summary .advice{grid-column:1/-1}
+@media(max-height:500px) and (orientation:landscape){
+ #deck em{font-size:10px;padding:1px 5px 2px;margin:-5px 0 0 3px}
+ .advice{font-size:14px;padding:4px 9px;margin-bottom:4px}
+ #result:has(.goals) #summary{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-items:center}
+ #result .goals{border:0;margin:0;padding:0;font-size:14px}
+ #result #next:not([hidden]){float:right;width:32%;margin:4px 0 0 8px;min-height:44px}
+ #result:has(.goals) .new{grid-column:1/-1;margin:0;padding-top:4px}
+}

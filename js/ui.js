@@ -2,6 +2,7 @@ import {t} from './lang.js'
 import {Screens} from './screens.js'
 import {Menu} from './menu.js'
 import {allowed} from './modes.js'
+import {strong} from './advice.js'
 import {loadRecords} from './records.js'
 import {Tutorial} from './tutorial.js'
 import {laneAt} from './maps.js'
@@ -102,6 +103,7 @@ export class UI {
         return {img,ready}
       }))
     }
+    this.mouse=matchMedia('(hover:hover)').matches
     this.tutorial=new Tutorial(sim,new URLSearchParams(location.search))
     this.studs=Array.from({length:7},()=>$('studs').appendChild(document.createElement('i')))
     $('teach').hidden=this.tutorial.flags.get('auto')==='1'
@@ -123,9 +125,15 @@ export class UI {
       view.jump(xs.length ? Math.max(...xs) : 0)
     }
     const held=this.peek($('rescue'),RESCUE)
-    $('rescue').onclick=()=>{if(!held())sim.rescue(0)}
+    $('rescue').onclick=()=>{
+      if(held())return
+      // 我方半場沒有敵兵時按了也打不到人，先留著。
+      if(sim.used[0]||sim.units.some(u=>u.side&&u.hp>0&&u.x<0))sim.rescue(0)
+      else this.screens.say(t('我方半場沒有敵兵，救援先留著','No enemies on your half. Save your Rescue.'))
+    }
     $('skip').onclick=()=>{this.tutorial.end();this.guide(0)}
     $('cancel').onclick=()=>this.clear()
+    $('tip').onclick=()=>{$('tip').hidden=true}
     window.addEventListener('contextmenu',e=>{e.preventDefault();this.clear()})
     window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(this.menu)this.screens.home();else this.clear()}})
     $('mini').onclick=e=>{
@@ -150,7 +158,7 @@ export class UI {
     }
     $('again').onclick=()=>{
       $('result').close()
-      if(sim.mode?.kind||sim.wins.includes(sim.winsNeeded)) this.screens.play(sim.mode?.kind||'battle',{race:sim.races[0],level:sim.mode?.level,map:sim.map.id,events:!!sim.mode?.eventsInterval,heroes:!!sim.mode?.heroes})
+      if(sim.mode?.kind||sim.wins.includes(sim.winsNeeded)) this.screens.play(sim.mode?.kind||'battle',{teach:!!sim.mode?.lesson,race:sim.races[0],level:sim.mode?.level,map:sim.map.id,events:!!sim.mode?.eventsInterval,heroes:!!sim.mode?.heroes})
       else {sim.nextRound(); view.jump(-sim.map.castleX); this.showGame()}
     }
   }
@@ -181,7 +189,11 @@ export class UI {
   showGame(teach=false) {
     this.clear()
     this.menu=this.paused=false
-    if(this.sim.mode?.kind)this.tutorial.end(false)
+    this.peeked=false
+    this.strong=new Set()
+    this.nudge=10
+    // 闖關第一關也帶新手做一遍；其他關卡和無盡不教。
+    if(this.sim.mode?.kind&&this.sim.mode.level!==1)this.tutorial.end(false)
     else this.tutorial.start(teach)
     // 沿用上次選的速度；教學一律從正常速度開始。
     if(this.sim.round===1)this.speed=this.tutorial.n?1:this.pace
@@ -199,7 +211,7 @@ export class UI {
       card.hidden=!allowed(this.sim.mode,0,key)
       card.dataset.key=key
       const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? t(`${attack[b.atk]} / 建築`,`${attack[b.atk]} / Wall`) : b.skill==='raise'?t('召喚骷髏','Raise Skeletons'):b.skill==='spring'?t('半場治療','Area heal'):b.skill?t('遠程轟炸','Bombard'):t('提高收入','Extra income')
-      card.innerHTML=`${face(key,{race})}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||[t('防禦塔','Tower'),t('特殊建築','Special'),t('經濟建築','Economy')][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
+      card.innerHTML=`${face(key,{race})}${u?`<em hidden>${t('剋制','Strong')}</em>`:''}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||[t('防禦塔','Tower'),t('特殊建築','Special'),t('經濟建築','Economy')][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
       const held=this.peek(card,details(key,race))
       card.onclick=()=>{
         if(held())return
@@ -222,7 +234,10 @@ export class UI {
     this.guide(0)
   }
   guide(dt){
-    const {step,text,target}=this.tutorial.update(this,dt),v=this.view
+    // 看資料的時候教學先等著。
+    const reading=!$('tip').hidden
+    if(reading&&this.tutorial.n===7)this.peeked=true
+    const {step,text,target}=this.tutorial.update(this,reading?0:dt),v=this.view
     const active=step&&!this.paused&&!this.menu,coach=$('coach')
     if(!active&&!this.guiding)return
     this.guiding=!!active
@@ -441,6 +456,21 @@ export class UI {
     write($('gold'),t(`${Math.floor(s.gold[0])} 金`,`${Math.floor(s.gold[0])} gold`))
     write($('income'),t(`＋${Math.floor(s.income(0))} ／ ${Math.ceil(R.incomeInterval-s.time%R.incomeInterval)} 秒`,`+${Math.floor(s.income(0))} in ${Math.ceil(R.incomeInterval-s.time%R.incomeInterval)}s`))
     this.minimap()
+    this.help()
+  }
+  // 標出剋制敵方兵營的卡片；一直沒蓋兵營就提醒。
+  help(){
+    const s=this.sim
+    this.strong=strong(s)
+    for(const card of $('deck').children){
+      const mark=card.querySelector('em')
+      if(mark&&mark.hidden===this.strong.has(card.dataset.key))mark.hidden=!mark.hidden
+    }
+    if(this.guiding||this.buildKey||s.time<this.nudge)return
+    this.nudge=s.time+15*this.speed
+    const camp=k=>B[k].unit&&allowed(s.mode,0,k)&&this.affordable(k)
+    if(!s.buildings.some(b=>!b.side&&B[b.type].unit)&&RACES[s.races[0]].build.some(camp))
+      this.screens.say(t('先點下方卡片，再點空地蓋兵營','Tap a card below, then a plot to build barracks.'),5)
   }
   keeps(){
     const s=this.sim
