@@ -1,10 +1,13 @@
-import {MAPS,laneAt} from './maps.js'
+﻿import {MAPS,laneAt} from './maps.js'
 import {MINI} from './scenery.js'
 import {RACES,HEROES} from './data.js'
+import {en,t,switchLanguage} from './lang.js'
 
 // 首頁與「對戰準備」頁。choices 依序是：我方、敵方、難度、事件、地圖、英雄。
 const $=id=>document.getElementById(id)
 const races=Object.keys(RACES),levels=['簡單','普通','困難']
+export const difficultyName=value=>t(value,{'簡單':'Easy','普通':'Normal','困難':'Hard'}[value])
+const onOff=on=>on?t('開','On'):t('關','Off')
 const looks={kingdom:['castle_k','crusader'],undead:['castle_u','vampire'],elf:['castle_e','unicorn']}
 const key='twin-keeps-setup'
 const pick=(name,cls,team)=>`<img class="${cls}" src="ui/m/${name}_${team}.webp" alt="" draggable="false">`
@@ -38,6 +41,7 @@ export function raceCards(team,chosen,choose){
 }
 export class Menu{
   constructor(flags,changed){
+    $('language').onclick=switchLanguage
     this.changed=changed
     this.choices=['kingdom','undead','普通','關','plain','開']
     this.remember=flags.get('debug')!=='1'&&flags.get('auto')!=='1'
@@ -45,7 +49,7 @@ export class Menu{
     else [flags.get('blue')||flags.get('race'),flags.get('red')||flags.get('enemy')].forEach((r,i)=>{if(races.includes(r))this.choices[i]=r})
     this.build()
     // 先抓好第二頁的底圖，翻頁時按鈕才不會慢一拍。
-    this.art=['btn-gold','btn-oak','btn-red','btn-blue','btn-green','frame','wood','card-kingdom','card-undead','card-elf','atlas-tall','atlas-wide','badges','events'].map(name=>Object.assign(new Image(),{src:'ui/'+name+'.webp'}))
+    this.art=['btn-gold','btn-oak','btn-red','btn-blue','btn-green','frame','wood','card-kingdom','card-undead','card-elf',...['atlas-tall','atlas-wide'].map(k=>en?k.replace('-','-en-'):k),'badges','events'].map(name=>Object.assign(new Image(),{src:'ui/'+name+'.webp'}))
   }
   load(){
     try{
@@ -93,7 +97,7 @@ export class Menu{
     const show=()=>{
       const on=c[3]==='開'
       events.setAttribute('aria-checked',on)
-      events.innerHTML='<span>隨機事件<small>濃霧、商隊、寶箱、戰鼓</small></span><i class="knob">'+(on?'開':'關')+'</i>'
+      events.innerHTML=`<span>${t('隨機事件','Events')}<small>${t('濃霧、商隊、寶箱、戰鼓','Fog, caravans, chests and drums')}</small></span><i class="knob">${onOff(on)}</i>`
     }
     events.onclick=()=>{this.set(3,c[3]==='開'?'關':'開');show()}
     show()
@@ -103,7 +107,8 @@ export class Menu{
     this.showHeroes=()=>{
       const on=c[5]==='開'
       heroes.setAttribute('aria-checked',on)
-      heroes.innerHTML='<span>英雄<small>'+HEROES.erin.appear+' 秒登場，倒下後復活'+'</small></span><i class="knob">'+(on?'開':'關')+'</i>'
+      const seconds=HEROES.erin.appear
+      heroes.innerHTML=`<span>${t('英雄','Heroes')}<small>${t(`${seconds} 秒登場，倒下後復活`,`Join at ${seconds}s. Revive on death.`)}</small></span><i class="knob">${onOff(on)}</i>`
     }
     heroes.onclick=()=>this.set(5,c[5]==='開'?'關':'開')
     this.showHeroes()
@@ -111,10 +116,11 @@ export class Menu{
     switches.className='switches'
     switches.append(events,heroes)
     $('options').replaceChildren(
-      this.field('我方陣營','mine',raceCards('blue',c[0],r=>this.set(0,r))),
-      this.field('敵方陣營','foe',raceCards('red',c[1],r=>this.set(1,r))),
-      this.field('難度','level',this.group('segments',levels.map(l=>[l,l]),2)),
-      this.field('地圖','maps',this.group('charts',MAPS.map(m=>[m.id,chart(m)+'<b>'+m.name+'</b>',m.name+(m.description?'，'+m.description:'')]),4)),
+      this.field(t('我方陣營','Your faction'),'mine',raceCards('blue',c[0],r=>this.set(0,r))),
+      this.field(t('敵方陣營','Enemy faction'),'foe',raceCards('red',c[1],r=>this.set(1,r))),
+      this.field(t('難度','Difficulty'),'level',this.group('segments',levels.map(l=>[l,difficultyName(l)]),2)),
+      this.field(t('地圖','Map'),'maps',this.group('charts',MAPS.map(m=>[m.id,chart(m)+'<b>'+m.name+'</b>',
+        m.description?t(`${m.name}，${m.description}`,`${m.name}. ${m.description}`):m.name]),4)),
       switches)
   }
   // 首頁三張模式卡；對戰卡畫出上次選的兩個陣營。
@@ -122,9 +128,11 @@ export class Menu{
     const [blue,red]=this.choices
     const next=records.stars.findIndex(row=>!row[0])
     const cards=[
-      ['toBattle','對戰',`<span class="side blue">${pair(blue,'blue')}</span><span class="side red">${pair(red,'red')}</span><i class="i swords"></i>`,'蓋兵營，攻破敵方主城'],
-      ['toCampaign','闖關',pick('castle_u','fort','red')+pick('footman','hero','blue'),next<0?'全部過關　★'+stars+'／'+total:'第 '+(next+1)+' 關　★'+stars+'／'+total],
-      ['toEndless','無盡',pick('zombie','hero left','red')+pick('banshee','hero right','red')+pick('golem','hero boss','red'),records.wave?'最高第 '+records.wave+' 波':'看你能撐幾波']
+      ['toBattle',t('對戰','Battle'),`<span class="side blue">${pair(blue,'blue')}</span><span class="side red">${pair(red,'red')}</span><i class="i swords"></i>`,t('蓋兵營，攻破敵方主城','Destroy the enemy Keep.')],
+      ['toCampaign',t('闖關','Campaign'),pick('castle_u','fort','red')+pick('footman','hero','blue'),next<0?
+        t(`全部過關　★${stars}／${total}`,`Cleared  ★${stars}/${total}`):t(`第 ${next+1} 關　★${stars}／${total}`,`Level ${next+1}  ★${stars}/${total}`)],
+      ['toEndless',t('無盡','Endless'),pick('zombie','hero left','red')+pick('banshee','hero right','red')+pick('golem','hero boss','red'),records.wave?
+        t(`最高第 ${records.wave} 波`,`Best wave: ${records.wave}`):t('看你能撐幾波','Hold the line!')]
     ]
     for(const [id,name,art,note] of cards)$(id).innerHTML=`<span class="view">${art}</span><span class="plank"><b>${name}</b><small>${note}</small></span>`
   }
@@ -134,10 +142,11 @@ export class Menu{
     $('setup').hidden=!kind
     $('title').dataset.page=kind||'home'
     if(!kind)return
-    $('setupName').textContent=endless?'無盡模式':'對戰準備'
+    $('setupName').textContent=endless?t('無盡模式','Endless'):t('對戰準備','Battle Setup')
     for(const child of $('options').children)child.hidden=endless&&!child.classList.contains('mine')
     $('best').hidden=!endless
-    $('start').textContent='出戰'
+    $('start').textContent=t('出戰','Fight')
     $('setup').scrollTop=0
   }
 }
+

@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 import {Screens} from './screens.js'
 import {Menu} from './menu.js'
 import {allowed} from './modes.js'
@@ -11,42 +12,58 @@ const $ = id => document.getElementById(id)
 const write = (node, value) => { if (node.textContent !== String(value)) node.textContent = value }
 const money = n => Number(n.toFixed(2))
 const pct = n => Math.round(n * 100) + '%'
-const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join('：')
+const time = n => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, '0')).join(t('：',':'))
 const art = (type,side) => `ui/b/${buildingModel(type,side.race)}_${side.team?'red':'blue'}.webp`
 const face = (type,side) => `<img src="${art(type,side)}" alt="" draggable="false">`
-const RESCUE=`<h3><i class="i horn"></i><span>緊急救援</span></h3><div class="paper"><p>對我方半場的敵兵造成 ${R.rescueDamage} 傷害。</p><p>每局只能用一次，留到主城危險時再按。</p></div>`
-const heroSkill=d=>d.heal?'附近友軍回復 '+d.heal+' 生命':d.damage?'範圍傷害 '+d.damage+' · '+(d.stun?'暈眩 '+d.stun+' 秒':'緩速 '+pct(d.slow)+' · '+d.slowDuration+' 秒'):d.count?'召喚 '+d.count+' 隻骷髏兵':'友軍攻移速 ×'+d.haste+' · '+d.buff+' 秒'
+const RESCUE=`<h3><i class="i horn"></i><span>${t('緊急救援','Rescue')}</span></h3><div class="paper"><p>${t(`對我方半場的敵兵造成 ${R.rescueDamage} 傷害。`,`Deal ${R.rescueDamage} damage to enemies on your half of the field.`)}</p><p>${t(`每局只能用一次，留到主城危險時再按。`,`Use once per round. Save it for when your Keep is in danger.`)}</p></div>`
+const heroSkill=d=>
+  d.heal?t(`附近友軍回復 ${d.heal} 生命`,`Heal nearby allies for ${d.heal} HP`):
+  d.damage?d.stun?t(`範圍傷害 ${d.damage} · 暈眩 ${d.stun} 秒`,`${d.damage} area damage, stun for ${d.stun}s`):
+    t(`範圍傷害 ${d.damage} · 緩速 ${pct(d.slow)} · ${d.slowDuration} 秒`,`${d.damage} area damage, slow ${pct(d.slow)} for ${d.slowDuration}s`):
+  d.count?t(`召喚 ${d.count} 隻骷髏兵`,`Summon ${d.count} Skeletons`):
+  t(`友軍攻移速 ×${d.haste} · ${d.buff} 秒`,`Allies attack and move at ${d.haste}x speed for ${d.buff}s`)
 let field // 目前的對戰；兵種資訊顯示這個強度套用倍率後的數值
-const unitOf=type=>unitAt(type,field?.difficulty)
+const unitOf=type=>unitAt(type,field?.difficulty,field?.map.id)
 function counter(atk) {
   const group = (sign,title,cls) => {
     const list=Object.entries(D[atk]).filter(([,v]) => (v-1)*sign > 0).map(([key,v]) => `<span>${armor[key]} ×${v}</span>`).join('')
     return list&&`<div class="match ${cls}"><b>${title}</b>${list}</div>`
   }
-  return group(1,'剋制','good')+group(-1,'弱勢','weak')
+  return group(1,t('剋制','Strong vs'),'good')+group(-1,t('弱勢','Weak vs'),'weak')
 }
 // 數值一格一項；next 是升級後的兵種，數值不同時在下方標出新數字。
 function cells(u,next){
-  const list=d=>[
-    ...(d.armor?[['生命',d.hp],['護甲',armor[d.armor]+' '+d.def]]:[]),
-    ['攻擊',d.dmg.map(Math.round).join('～')],['類型',attack[d.atk]],['間隔',d.cd+' 秒'],['射程',d.range],
-    ...(d.armor?[['移速',d.speed]]:[]),...(d.armor&&d.spawn?[['出兵',d.spawn+' 秒']]:[])
+  const list=[
+    ['hp',t('生命','HP'),d=>d.hp],
+    ['armor',t('護甲','Armor'),d=>armor[d.armor]+' '+d.def],
+    ['dmg',t('攻擊','Damage'),d=>d.dmg.map(Math.round).join(t('～','-'))],
+    ['atk',t('類型','Type'),d=>attack[d.atk]],
+    ['cd',t('間隔','Interval'),d=>t(`${d.cd} 秒`,`${d.cd}s`)],
+    ['range',t('射程','Range'),d=>d.range],
+    ['speed',t('移速','Speed'),d=>d.speed],
+    ['spawn',t('出兵','Spawn'),d=>t(`${d.spawn} 秒`,`${d.spawn}s`)]
   ]
-  const after=next?Object.fromEntries(list(next)):{}
-  return '<div class="cells">'+list(u).map(([k,v])=>`<div><small>${k}</small><b>${v}</b>${k in after&&after[k]!==v?`<em>${after[k]}</em>`:''}</div>`).join('')+'</div>'
+  const value=(d,key)=>key==='armor'?[d.armor,d.def]:key==='dmg'?d.dmg.map(Math.round):d[key]
+  return '<div class="cells">'+list.map(([key,label,format])=>{
+    if(!u.armor&&['hp','armor','speed','spawn'].includes(key)||key==='spawn'&&!u.spawn)return ''
+    const changed=next&&JSON.stringify(value(u,key))!==JSON.stringify(value(next,key))
+    return `<div><small>${label}</small><b>${format(u)}</b>${changed?`<em>${format(next)}</em>`:''}</div>`
+  }).join('')+'</div>'
 }
-function traits(u) {
+function traits(u,previous) {
+  const groundOnly=d=>!!(d.noAir || (!d.air && d.range<=1))
+  const added=key=>u[key]&&(!previous||JSON.stringify(previous[key])!==JSON.stringify(u[key]))
   return [
-    u.noAir || (!u.air && u.range<=1)?'只打地面':'可對空',
-    u.heal && `每${u.heal[1]}秒治療${u.heal[2]}格內失血最多的友軍${u.heal[0]}點，只有自己受傷時才自療`,
-    u.charge && `連跑${u.charge[1]}格後，首擊傷害×${u.charge[0]}`,
-    u.air && '飛行', u.dodge && '閃避'+pct(u.dodge),
-    u.crit && `暴擊${pct(u.crit[0])}（×${u.crit[1]}）`,
-    u.bash && `重擊${pct(u.bash[0])}（傷害＋${u.bash[1]}${u.bash[2]?'、暈眩'+u.bash[2]+'秒':''}）`,
-    u.splash && '濺射半徑'+u.splash, u.armorAura && '周圍六格護甲＋'+u.armorAura,
-    u.poison && `劇毒每秒${u.poison[0]}，持續${u.poison[1]}秒`,
-    u.lifesteal && '吸血'+pct(u.lifesteal), u.slow && `緩速${pct(u.slow[0])}，持續${u.slow[1]}秒`,
-    u.raise && `每${u.raise}秒從六格內的遺體召喚骷髏`, u.life && '存在'+u.life+'秒'
+    previous&&groundOnly(previous)===groundOnly(u)?null:groundOnly(u)?t('只打地面','Ground only'):t('可對空','Can hit air'),
+    added('heal') && t(`每${u.heal[1]}秒治療${u.heal[2]}格內失血最多的友軍${u.heal[0]}點，只有自己受傷時才自療`,`Every ${u.heal[1]}s, heal the most wounded ally within ${u.heal[2]} tiles for ${u.heal[0]} HP. Heals self only if no ally needs it.`),
+    added('charge') && t(`連跑${u.charge[1]}格後，首擊傷害×${u.charge[0]}`,`Run ${u.charge[1]} tiles for x${u.charge[0]} damage on the first hit`),
+    added('air') && t('飛行','Flying'), added('dodge') && t(`閃避${pct(u.dodge)}`,`Dodge ${pct(u.dodge)}`),
+    added('crit') && t(`暴擊${pct(u.crit[0])}（×${u.crit[1]}）`,`Crit ${pct(u.crit[0])} (x${u.crit[1]})`),
+    added('bash') && t(`重擊${pct(u.bash[0])}（傷害＋${u.bash[1]}${u.bash[2]?'、暈眩'+u.bash[2]+'秒':''}）`,`Bash ${pct(u.bash[0])} (+${u.bash[1]} damage${u.bash[2]?', stun '+u.bash[2]+'s':''})`),
+    added('splash') && t(`濺射半徑${u.splash}`,`Splash radius ${u.splash}`), added('armorAura') && t(`周圍六格護甲＋${u.armorAura}`,`+${u.armorAura} armor within 6 tiles`),
+    added('poison') && t(`劇毒每秒${u.poison[0]}，持續${u.poison[1]}秒`,`Poison ${u.poison[0]} damage/s for ${u.poison[1]}s`),
+    added('lifesteal') && t(`吸血${pct(u.lifesteal)}`,`Life steal ${pct(u.lifesteal)}`), added('slow') && t(`緩速${pct(u.slow[0])}，持續${u.slow[1]}秒`,`Slow ${pct(u.slow[0])} for ${u.slow[1]}s`),
+    added('raise') && t(`每${u.raise}秒從六格內的遺體召喚骷髏`,`Raise a Skeleton from a corpse within 6 tiles every ${u.raise}s`), added('life') && t(`存在${u.life}秒`,`Lasts ${u.life}s`)
   ].filter(Boolean)
 }
 const tags=list=>list.length?'<ul class="traits">'+list.map(t=>'<li>'+t+'</li>').join('')+'</ul>':''
@@ -54,22 +71,22 @@ const stats=(u,next)=>(u.armor?`<h4>${u.name}${next?`<em>${next.name}</em>`:''}<
 // 有數值的建築直接在同一張表上比較，只另外列出升級才有的能力。
 function compare(b,next){
   const a=unitOf(b.unit)||(b.atk&&b),z=unitOf(next.unit)||(next.atk&&next)
-  if(!a||!z)return describe(b)+`<h4 class="after">升級後 ${next.name}</h4>`+describe(next)
-  const old=traits(a),fresh=traits(z).filter(t=>!old.includes(t))
-  return stats(a,z)+(fresh.length||a.atk!==z.atk?`<h4 class="after">升級後</h4>${tags(fresh)}${a.atk!==z.atk?counter(z.atk):''}`:'')
+  if(!a||!z)return describe(b)+`<h4 class="after">${t(`升級後 ${next.name}`,`Upgrade to ${next.name}`)}</h4>`+describe(next)
+  const fresh=traits(z,a)
+  return stats(a,z)+(fresh.length||a.atk!==z.atk?`<h4 class="after">${t('升級後','After upgrade')}</h4>${tags(fresh)}${a.atk!==z.atk?counter(z.atk):''}`:'')
 }
 function describe(b) {
-  if (b.skill==='spring') return `每 ${b.cd} 秒為我方半場的所有友軍各恢復 ${b.pulse} 點生命。多座共用冷卻，無法治療建築。`
+  if (b.skill==='spring') return t(`每 ${b.cd} 秒為我方半場的所有友軍各恢復 ${b.pulse} 點生命。多座共用冷卻，無法治療建築。`,`Heal allies on your half for ${b.pulse} HP every ${b.cd}s. All springs share a cooldown. Buildings are unaffected.`)
   if (b.unit) return stats(unitOf(b.unit))
-  if (b.skill === 'cannon') return `<p>每 ${b.cd} 秒轟擊隨機敵方建築，無建築時轟擊主城。傷害 ${b.dmg.join('～')}，濺射半徑 ${b.splash}。</p>`+(b.atk?counter(b.atk):'')
+  if (b.skill === 'cannon') return `<p>${t(`每 ${b.cd} 秒轟擊隨機敵方建築，無建築時轟擊主城。傷害 ${b.dmg.join('～')}，濺射半徑 ${b.splash}。`,`Hit a random enemy building every ${b.cd}s, or the Keep if none remain. Damage ${b.dmg.join('-')}, splash radius ${b.splash}.`)}</p>`+(b.atk?counter(b.atk):'')
   if (b.atk) return stats(b)
-  if (b.skill === 'raise') return `每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。<br>${stats(unitOf('skeleton'))}`
-  return `第一座提高收入 ${pct(R.chestBonus)}，後續每座的加成為上一座的 ${pct(R.chestDecay)}。上限 ${R.chestMax} 座，造價不計入收入。`
+  if (b.skill === 'raise') return `${t(`每 ${b.cd} 秒從戰場上的隨機遺體召喚骷髏。`,`Raise a Skeleton from a random corpse every ${b.cd}s.`)}<br>${stats(unitOf('skeleton'))}`
+  return t(`第一座提高收入 ${pct(R.chestBonus)}，後續每座的加成為上一座的 ${pct(R.chestDecay)}。上限 ${R.chestMax} 座，造價不計入收入。`,`Income +${pct(R.chestBonus)}. Each additional one gives ${pct(R.chestDecay)} of the previous bonus. Limit ${R.chestMax}. Its cost adds no income.`)
 }
 const nameOf = (key,race) => B[key][race] || B[key].name
 function details(key,race) {
   const b=B[key]
-  return `<h3>${face(key,{race})}<span>${nameOf(key,race)}</span><mark>${b.cost} 金</mark></h3><div class="paper"><div class="facts"><span>生命 ${b.hp}</span><span>建築甲 ${BUILDING_DEF}</span><span>施工 ${b.kind==='tower'?8:2} 秒</span></div>${describe(b)}</div>`
+  return `<h3>${face(key,{race})}<span>${nameOf(key,race)}</span><mark>${t(`${b.cost} 金`,`${b.cost} gold`)}</mark></h3><div class="paper"><div class="facts"><span>${t(`生命 ${b.hp}`,`HP ${b.hp}`)}</span><span>${t(`建築甲 ${BUILDING_DEF}`,`Armor ${BUILDING_DEF}`)}</span><span>${t(`施工 ${b.kind==='tower'?8:2} 秒`,`Build ${b.kind==='tower'?8:2}s`)}</span></div>${describe(b)}</div>`
 }
 export class UI {
   constructor(sim, view, start) {
@@ -168,7 +185,7 @@ export class UI {
     else this.tutorial.start(teach)
     // 沿用上次選的速度；教學一律從正常速度開始。
     if(this.sim.round===1)this.speed=this.tutorial.n?1:this.pace
-    for(const id of ['back','quit'])$(id).textContent=this.sim.mode?.kind==='campaign'?'回關卡地圖':'回主選單'
+    for(const id of ['back','quit'])$(id).textContent=this.sim.mode?.kind==='campaign'?t('回關卡地圖','Campaign map'):t('回主選單','Main menu')
     this.screens.reset()
     $('title').hidden=true
     $('hud').hidden=false
@@ -181,23 +198,23 @@ export class UI {
       const b=B[key], u=U[b.unit], card=document.createElement('button')
       card.hidden=!allowed(this.sim.mode,0,key)
       card.dataset.key=key
-      const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? attack[b.atk]+' / 建築' : b.skill==='raise'?'召喚骷髏':b.skill==='spring'?'半場治療':b.skill?'遠程轟炸':'提高收入'
-      card.innerHTML=`${face(key,{race})}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||['防禦塔','特殊建築','經濟建築'][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
+      const label = u ? attack[u.atk]+' / '+armor[u.armor] : b.atk ? t(`${attack[b.atk]} / 建築`,`${attack[b.atk]} / Wall`) : b.skill==='raise'?t('召喚骷髏','Raise Skeletons'):b.skill==='spring'?t('半場治療','Area heal'):b.skill?t('遠程轟炸','Bombard'):t('提高收入','Extra income')
+      card.innerHTML=`${face(key,{race})}<span class="plate"><b>${nameOf(key,race)}</b><small>${u?.name||[t('防禦塔','Tower'),t('特殊建築','Special'),t('經濟建築','Economy')][i-5]}</small><small>${label}</small></span><strong><i class="i coin"></i>${b.cost}</strong>`
       const held=this.peek(card,details(key,race))
       card.onclick=()=>{
         if(held())return
         this.clear()
         if(!this.affordable(key)){
           const lack=Math.ceil(b.cost-this.sim.gold[0])
-          this.screens.say(this.full(key)?nameOf(key,race)+'最多蓋 '+R.chestMax+' 座':'金幣不夠，還差 '+lack+' 金')
+          this.screens.say(this.full(key)?t(`${nameOf(key,race)}最多蓋 ${R.chestMax} 座`,`${nameOf(key,race)} limit: ${R.chestMax}`):t(`金幣不夠，還差 ${lack} 金`,`Need ${lack} more gold.`))
           if(!this.view.feel.reduced)card.animate([0,-5,5,-3,3,0].map(x=>({translate:x+'px'})),260)
           return
         }
-        if(this.sim.slots.every(q=>q.side||q.building))return this.screens.say('沒有空地了，先出售一座建築')
+        if(this.sim.slots.every(q=>q.side||q.building))return this.screens.say(t('沒有空地了，先出售一座建築','No free plots. Sell a building first.'))
         this.buildKey=key
         this.view.building=true
         $('placement').hidden=!!this.guiding
-        write($('placement').firstElementChild,'選擇空地建造'+nameOf(key,race))
+        write($('placement').firstElementChild,t(`選擇空地建造${nameOf(key,race)}`,`Pick a plot for ${nameOf(key,race)}`))
       }
       $('deck').append(card)
     })
@@ -321,20 +338,20 @@ export class UI {
   }
   panel(){
     const a=this.selected,s=this.sim,b=B[a.type],u=unitOf(a.type), own=a.side===0 && b, up=own && b.upg?.[0]
-    const info=$('info'),tag=`<small class="team ${a.side?'red':'blue'}">${a.side?'敵方':'我方'}</small>`
+    const info=$('info'),tag=`<small class="team ${a.side?'red':'blue'}">${a.side?t('敵方','Enemy'):t('我方','Ally')}</small>`
     info.hidden=false
     if(a.hero){
       const h=HEROES[a.type]
-      info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${tag}<span>${h.fullName||h.name}</span></h3><div class="life"><i></i><span id="status"></span></div><div class="paper"><div class="hero-skills">${h.skills.map((d,i)=>`<div><b>${d.name}</b><span id="heroCd${i}"></span><small>${heroSkill(d)}</small></div>`).join('')}</div><p>技能自動施放，倒下後會在主城復活</p></div>`
+      info.innerHTML=`<button id="close" aria-label="${t('關閉','Close')}"><i class="i close"></i></button><h3>${tag}<span>${h.fullName||h.name}</span></h3><div class="life"><i></i><span id="status"></span></div><div class="paper"><div class="hero-skills">${h.skills.map((d,i)=>`<div><b>${d.name}</b><span id="heroCd${i}"></span><small>${heroSkill(d)}</small></div>`).join('')}</div><p>${t(`技能自動施放，倒下後會在主城復活`,`Heroes use skills automatically and revive at the Keep.`)}</p></div>`
       $('close').onclick=()=>this.clear()
       info.scrollTop=0
       this.status()
       return
     }
-    info.innerHTML=`<button id="close" aria-label="關閉"><i class="i close"></i></button><h3>${u?'':face(a.type,{race:s.races[a.side],team:a.side})}${tag}<span>${b?nameOf(a.type,s.races[a.side]):u?.name||'主城'}</span></h3>
+    info.innerHTML=`<button id="close" aria-label="${t('關閉','Close')}"><i class="i close"></i></button><h3>${u?'':face(a.type,{race:s.races[a.side],team:a.side})}${tag}<span>${b?nameOf(a.type,s.races[a.side]):u?.name||t('主城','Keep')}</span></h3>
       <div class="life"><i></i><span id="status"></span></div>
-      <div class="paper">${u?stats(u):`<div class="facts">${b?'<span id="job" hidden></span>':''}<span>建築甲 ${b?BUILDING_DEF:R.castleArmor}</span>${b?`<span>已投資 ${a.spent} 金</span>`:''}</div>${b?up?compare(b,B[up]):describe(b):''}`}</div>
-      ${own?`<div class="row actions">${up?`<button id="upgrade" class="gold"><i class="i up"></i>升級 ${B[up].cost} 金</button>`:''}<button id="sell"><i class="i pouch"></i>出售 ＋${money(a.spent*R.sellRefund)}</button></div>`:''}`
+      <div class="paper">${u?stats(u):`<div class="facts">${b?'<span id="job" hidden></span>':''}<span>${t(`建築甲 ${b?BUILDING_DEF:R.castleArmor}`,`Armor ${b?BUILDING_DEF:R.castleArmor}`)}</span>${b?`<span>${t(`已投資 ${a.spent} 金`,`Spent ${a.spent} gold`)}</span>`:''}</div>${b?up?compare(b,B[up]):describe(b):''}`}</div>
+      ${own?`<div class="row actions">${up?`<button id="upgrade" class="gold"><i class="i up"></i>${t(`升級 ${B[up].cost} 金`,`Upgrade ${B[up].cost} gold`)}</button>`:''}<button id="sell"><i class="i pouch"></i>${t(`出售 ＋${money(a.spent*R.sellRefund)}`,`Sell +${money(a.spent*R.sellRefund)}`)}</button></div>`:''}`
     $('close').onclick=()=>this.clear()
     if(up)$('upgrade').onclick=()=>{if(s.upgrade(0,a,up))this.clear()}
     if(own)$('sell').onclick=()=>{if(s.sell(0,a))this.clear()}
@@ -347,22 +364,22 @@ export class UI {
       const h=this.sim.heroes?.find(h=>h.side===a.side)
       if(!h){this.clear();return}
       if(h.unit?.hp>0&&h.unit!==a)this.selected=a=h.unit
-      write($('status'),a.hp>0?`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`:'倒下 · 復活 '+Math.max(0,Math.ceil(h.at-this.sim.time))+' 秒')
+      write($('status'),a.hp>0?t(`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`,`HP ${Math.ceil(a.hp)} / ${a.maxHp}`):t(`倒下 · 復活 ${Math.max(0,Math.ceil(h.at-this.sim.time))} 秒`,`Revives in ${Math.max(0,Math.ceil(h.at-this.sim.time))}s`))
       this.life(a)
       HEROES[a.type].skills.forEach((d,i)=>{
         const wait=a.hp<=0||this.sim.time<(a.skillReady?.[i]??0),node=$('heroCd'+i)
         node.classList.toggle('wait',wait)
-        write(node,a.hp<=0?'倒下':wait?'冷卻 '+Math.ceil(a.skillReady[i]-this.sim.time)+' 秒':'就緒')
+        write(node,a.hp<=0?t('倒下','Down'):wait?t(`冷卻 ${Math.ceil(a.skillReady[i]-this.sim.time)} 秒`,`Ready in ${Math.ceil(a.skillReady[i]-this.sim.time)}s`):t('就緒','Ready'))
       })
       return
     }
     if(a.hp<=0 || (a.slot && a.slot.building!==a)){this.clear();return}
     const b=B[a.type]
-    write($('status'),a.type==='castle'&&this.sim.mode?.invulnerable?.[a.side]?'無敵，打不壞':`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`)
+    write($('status'),a.type==='castle'&&this.sim.mode?.invulnerable?.[a.side]?t('無敵，打不壞','Invulnerable'):t(`生命 ${Math.ceil(a.hp)} / ${a.maxHp}`,`HP ${Math.ceil(a.hp)} / ${a.maxHp}`))
     this.life(a)
     const job=$('job')
     if(job){
-      const text=a.remaining>0?'施工剩 '+Math.ceil(a.remaining)+' 秒':b?.unit?Math.ceil(a.timer)+' 秒後出兵':''
+      const text=a.remaining>0?t(`施工剩 ${Math.ceil(a.remaining)} 秒`,`Built in ${Math.ceil(a.remaining)}s`):b?.unit?t(`${Math.ceil(a.timer)} 秒後出兵`,`Spawn in ${Math.ceil(a.timer)}s`):''
       job.hidden=!text
       write(job,text)
     }
@@ -387,9 +404,9 @@ export class UI {
         if(s.winner>=0&&!s.mode?.survive)this.view.jump(s.castles[1-s.winner].x)
       }
       if(!modal.open&&performance.now()>=this.endAt){
-        write(modal.querySelector('small'),s.wins.includes(s.winsNeeded)?'對戰結束':'第 '+s.round+' 局結束')
-        write(modal.querySelector('h2'),s.winner===-1?'平手，再戰一局':s.winner===0?'我方勝利':'敵方勝利')
-        write(modal.querySelector('p'),`${s.wins[0]} 比 ${s.wins[1]}`)
+        write(modal.querySelector('small'),s.wins.includes(s.winsNeeded)?t('對戰結束','Battle over'):t(`第 ${s.round} 局結束`,`Round ${s.round} over`))
+        write(modal.querySelector('h2'),s.winner===-1?t('平手，再戰一局','Draw! Play again'):s.winner===0?t('我方勝利','Victory'):t('敵方勝利','Defeat'))
+        write(modal.querySelector('p'),t(`${s.wins[0]} 比 ${s.wins[1]}`,`${s.wins[0]} - ${s.wins[1]}`))
         $('badge').className='i '+(s.winner<0?'swords':s.winner?'broken':'crown')
         this.screens.result()
         modal.showModal()
@@ -399,7 +416,7 @@ export class UI {
     }
     this.endAt=null
     write($('speed'),this.speed+'×')
-    write($('pause'),this.paused?'繼續':'暫停')
+    write($('pause'),this.paused?t('繼續','Resume'):t('暫停','Pause'))
     if(this.selected)this.status()
     const v=this.view
     if(v.tall&&v.sheet){
@@ -414,15 +431,15 @@ export class UI {
     $('rest').hidden=!this.paused
     $('rescue').hidden=!!s.mode?.noRescue
     $('rescue').disabled=s.used[0]
-    write($('rescue').querySelector('b'),s.used[0]?'已救援':'緊急救援')
+    write($('rescue').querySelector('b'),s.used[0]?t('已救援','Used'):t('緊急救援','Rescue'))
     $('rescue').querySelector('small').hidden=s.used[0]
     if(performance.now()-this.lastUpdate<90 && this.lastUpdate>=0)return
     this.lastUpdate=performance.now()
     this.keeps()
     this.screens.hud()
     write($('time'),time(s.mode?.waves?Math.floor(s.time):Math.max(0,Math.ceil((s.mode?.survive??R.roundLimit)-s.time))))
-    write($('gold'),Math.floor(s.gold[0])+' 金')
-    write($('income'),'＋'+Math.floor(s.income(0))+' ／ '+Math.ceil(R.incomeInterval-s.time%R.incomeInterval)+' 秒')
+    write($('gold'),t(`${Math.floor(s.gold[0])} 金`,`${Math.floor(s.gold[0])} gold`))
+    write($('income'),t(`＋${Math.floor(s.income(0))} ／ ${Math.ceil(R.incomeInterval-s.time%R.incomeInterval)} 秒`,`+${Math.floor(s.income(0))} in ${Math.ceil(R.incomeInterval-s.time%R.incomeInterval)}s`))
     this.minimap()
   }
   keeps(){
@@ -431,7 +448,7 @@ export class UI {
       const h=Math.max(0,Math.ceil(s.castles[i].hp)), node=$(id)
       // 打不壞的主城直接寫無敵，免得玩家以為要去打它。
       const safe=!!s.mode?.invulnerable?.[i]
-      write(node,safe?'無敵':h)
+      write(node,safe?t('無敵','Safe'):h)
       node.parentElement.classList.toggle('safe',safe)
       node.previousElementSibling.style.width=pct(h/s.castles[i].maxHp)
       // 勝場用盾形燈號：亮幾顆就是贏幾局。
@@ -439,7 +456,7 @@ export class UI {
       if(pips.dataset.wins===wins)continue
       pips.dataset.wins=wins
       pips.innerHTML=wins&&Array.from({length:s.winsNeeded},(_,n)=>`<i class="${n<s.wins[i]?'lit':''}"></i>`).join('')
-      if(wins)pips.setAttribute('aria-label',s.wins[i]+' 勝')
+      if(wins)pips.setAttribute('aria-label',t(`${s.wins[i]} 勝`,`Wins: ${s.wins[i]}`))
     }
   }
   // 小地圖的地面、路和水：換地圖或轉方向才重畫。

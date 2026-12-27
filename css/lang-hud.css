@@ -1,0 +1,40 @@
+/* English names can wrap at spaces on narrow cards and in the upgrade comparison. */
+html[lang=en] #deck .plate {white-space:normal;align-items:center}
+html[lang=en] #deck b {font-size:clamp(12px,1.1vw,18px);text-wrap:balance}
+html[lang=en] #deck small {font-size:clamp(11px,1vw,14px)}
+html[lang=en] #rescue small {font-size:max(11px,.7em)}
+html[lang=en] aside h3 span,html[lang=en] aside h4 em {white-space:normal}
+html[lang=en] aside h4 {flex-wrap:wrap;row-gap:2px}
+html[lang=en] aside .cells {grid-template-columns:repeat(4,minmax(max-content,1fr))}
+html[lang=en] aside .cells b {font-size:14px}
+html[lang=en] aside .cells em {font-size:12px}
+html[lang=en] #info .actions button {flex:1 1 auto;--v:7px;padding:0 2px;font-size:14px}
+html[lang=en] #info .actions .i {display:none}
+html[lang=en] #coach {max-width:calc(100% - 12px)}
+html[lang=en] #placement span {line-height:1.2}
+html[lang=en] #map .row button {font-size:13px}
+@media(max-width:1000px) {
+ html[lang=en] aside .cells b {font-size:13px}
+ html[lang=en] aside .cells em {font-size:11.5px}
+ html[lang=en] #info .actions button {font-size:13px}
+}
+html[lang=en].tall #deck b {font-size:11.5px;letter-spacing:-.03em}
+html[lang=en].tall #deck .plate {min-height:30px}
+html[lang=en].tall header {grid-template-columns:2fr 1.65fr 44px 78px}
+html[lang=en].tall .cash {grid-area:1/1/2/2}
+html[lang=en].tall .clock {grid-area:1/2/2/3}
+html[lang=en].tall #speed {grid-area:1/3}
+html[lang=en].tall #pause {grid-area:1/4}
+html[lang=en].tall header button {font-size:13px}
+html[lang=en].tall .keep {grid-area:2/1/3/5;width:48.5%}
+html[lang=en].tall .keep.red {justify-self:end}
+html[lang=en].tall #round {font-size:12px}
+html[lang=en].tall #gold {font-size:16px}
+html[lang=en].tall #coach button,html[lang=en].tall #placement button {font-size:13px;flex:none}
+html[lang=en].tall #undo,html[lang=en].tall #cancel {min-width:72px}
+@media(max-height:500px) and (orientation:landscape) {
+ html[lang=en] #deck b {font-size:11px;letter-spacing:-.03em;line-height:1.05}
+ html[lang=en] #deck .plate {min-height:26px}
+ html[lang=en] header {width:min(100% - 8px,840px)}
+ html[lang=en] #coach {font-size:14px}
+}

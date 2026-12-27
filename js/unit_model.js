@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 import * as T from '../vendor/three.module.min.js'
 
 // 兵種的 Blender 模型（art/units/urun.py 輸出）：動作先烘成矩陣貼圖，同種士兵一次畫完，姿勢由顯示卡計算。
@@ -36,7 +37,7 @@ const build=(bin,list,flat)=>list.map((p,n)=>p&&['blue','red'].map((_,side)=>{
 }))
 // 先下載精簡模型＋動作就能上場；full 才另外下載近看用的完整模型（手機不需要）。
 export async function loadUnit(kind,{full=false,base=HOME}={}){
-  await (loading[kind]||=load(kind,base).catch(e=>{loading[kind]=null;globalThis.__crash?.note('兵種模型下載失敗',kind+' '+e.message)}))
+  await (loading[kind]||=load(kind,base).catch(e=>{loading[kind]=null;globalThis.__crash?.note(t('兵種模型下載失敗','Unit model download failed'),kind+' '+e.message)}))
   const d=loaded[kind]
   if(full&&d)await (d.fetching||=get(kind+'_full.bin',base).then(unzip).then(bin=>{d.full=build(bin,d.meta.parts)}).catch(()=>{d.fetching=null}))
 }

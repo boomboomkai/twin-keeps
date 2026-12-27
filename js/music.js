@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 import {ART} from './modes.js'
 export function battleTrack(sim,danger){
   const race=sim.races[0]==='elf'&&!ART.battle_elf?'battle_kingdom':'battle_'+sim.races[0]
@@ -43,7 +44,7 @@ export class Music {
   label(){
     for(const b of this.buttons){
       b.innerHTML=ICONS[this.mode]
-      b.setAttribute('aria-label',b.title='聲音：'+LABELS[this.mode])
+      b.setAttribute('aria-label',b.title=t('聲音：'+LABELS[this.mode],['Sound: Muted','Sound: Effects only','Sound: Music and effects'][this.mode]))
       b.classList.toggle('muted',!this.mode)
     }
   }

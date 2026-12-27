@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 import {RACES,BUILDINGS as B} from './data.js'
 
 const key='twin-keeps-tutorial'
@@ -72,11 +73,11 @@ export class Tutorial {
       if(a&&!this.debugStep){this.first=roots[a.type];this.go(3)}
       else if(camp(ui.buildKey)&&this.debugStep!==1||this.debugStep===2){
         if(this.n!==2)this.go(2)
-        return this.show('點發亮的空地蓋兵營','slots')
+        return this.show(t('點發亮的空地蓋兵營','Tap a lit plot to build barracks.'),'slots')
       }else{
         this.n=1
-        if(gold<B[card].cost)return this.show('金幣不夠，點建築出售或略過')
-        return this.show('點這張卡片：'+B[card].name,card)
+        if(gold<B[card].cost)return this.show(t('金幣不夠，點建築出售或略過','Low on gold. Sell a building or skip.'))
+        return this.show(t(`點這張卡片：${B[card].name}`,`Tap the ${B[card].name} card.`),card)
       }
     }
     if(!this.warned&&!s.used[0]&&s.units.some(u=>near(u,s.map))){
@@ -85,7 +86,7 @@ export class Tutorial {
       this.go(6)
     }
     if(this.n===6){
-      if(!s.used[0]&&this.age<8)return this.show('救援每局只有一次，主城危險再按','rescue')
+      if(!s.used[0]&&this.age<8)return this.show(t('救援每局只有一次，主城危險再按','One Rescue per round. Save it for your Keep!'),'rescue')
       this.go(this.resume||4)
       this.age=this.saved||0
     }
@@ -94,7 +95,7 @@ export class Tutorial {
       const u=this.soldier
       if(u&&(!u.joining||!u.hp))this.walk??=this.age
       if(u?this.walk==null||this.age-this.walk<4:a||this.debugStep===3)
-        return this.show('兵會自己走上路，攻打敵方主城',u?.hp?u:null)
+        return this.show(t('兵會自己走上路，攻打敵方主城','Troops march to the enemy Keep on their own.'),u?.hp?u:null)
       this.go(4)
     }
     if(this.n===4){
@@ -107,10 +108,10 @@ export class Tutorial {
       }
       if(!other||this.debugStep===4){
         // 選好卡片後改教下一個動作，不然玩家會停在這裡。
-        if(camp(ui.buildKey)&&ui.buildKey!==this.first)return this.show('點綠色空地，蓋第二種兵營','slots')
+        if(camp(ui.buildKey)&&ui.buildKey!==this.first)return this.show(t('點綠色空地，蓋第二種兵營','Tap a green plot for your new barracks.'),'slots')
         const k=this.cards.find(t=>t!==this.first),lack=Math.ceil(B[k].cost-gold)
-        if(lack>0)return this.show('再蓋一種兵營，還差'+lack+'金')
-        return this.show('再蓋一種兵營，用相剋打敗敵人',k)
+        if(lack>0)return this.show(t(`再蓋一種兵營，還差${lack}金`,`Save ${lack} more gold for new barracks.`))
+        return this.show(t('再蓋一種兵營，用相剋打敗敵人','Try other barracks to counter enemy troops.'),k)
       }
       this.go(5)
     }
@@ -120,14 +121,14 @@ export class Tutorial {
         if(b){
           const lack=Math.ceil(B[B[b.type].upg[0]].cost-gold)
           // 金幣不夠時只提示等待，不指升級鍵。
-          if(lack>0)return this.show('金幣還差'+lack+'，存夠就能升級')
-          return this.show('點你的兵營，花金幣升級',b===ui.selected?'upgrade':b)
+          if(lack>0)return this.show(t(`金幣還差${lack}，存夠就能升級`,`Save ${lack} more gold to upgrade.`))
+          return this.show(t('點你的兵營，花金幣升級','Tap your barracks and spend gold to upgrade.'),b===ui.selected?'upgrade':b)
         }
-        if(this.debugStep===5&&!a)return this.show('點你的兵營，花金幣升級')
-        if(s.buildings.some(b=>own(b)&&B[b.type].upg))return this.show('等兵營蓋好，就能升級')
+        if(this.debugStep===5&&!a)return this.show(t('點你的兵營，花金幣升級','Tap your barracks and spend gold to upgrade.'))
+        if(s.buildings.some(b=>own(b)&&B[b.type].upg))return this.show(t('等兵營蓋好，就能升級','Upgrade once construction ends.'))
       }
       this.go(7)
     }
-    return this.age>=5?this.end():this.show('先贏兩局就獲勝，加油！')
+    return this.age>=5?this.end():this.show(t('先贏兩局就獲勝，加油！','Win two rounds to take the match!'))
   }
 }

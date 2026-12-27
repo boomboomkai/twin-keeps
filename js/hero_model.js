@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 import * as T from '../vendor/three.module.min.js'
 import {EFFECTS,FAR,ss} from './hero_fx.js'
 
@@ -31,7 +32,7 @@ export function loadHero(kind){
       })
     })
     loaded[kind]={meta,parts,anim:new Int16Array(bin,meta.anim,meta.frames*meta.bones.length*12)}
-  })().catch(e=>{loading[kind]=null;globalThis.__crash?.note('英雄模型下載失敗',kind+' '+e.message)})
+  })().catch(e=>{loading[kind]=null;globalThis.__crash?.note(t('英雄模型下載失敗','Hero model download failed'),kind+' '+e.message)})
 }
 
 const SCALE=new T.Matrix4().makeScale(4,4,4) // 頂點以 4 為單位壓成整數

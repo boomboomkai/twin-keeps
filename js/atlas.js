@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 import {CAMPAIGN,CHAPTERS,PER} from './modes.js'
 // 闖關大地圖：十面旗子的位置（底圖百分比）。tools/make_atlas.py 畫底圖時也讀這裡，避開旗子和道路。
 export const SPOTS={
@@ -59,11 +60,12 @@ export function atlas(kind,stars,at,unlock,page=0){
     const i=from+n
     const locked=!unlock&&i&&!stars[i-1][0],state=locked?'locked':stars[i][0]?'done':i===at?'now':'done'
     const [x,y]=PAGES[page][kind][n],last=n===PER-1
-    const say=locked?'未解鎖':stars[i].filter(Boolean).length+' 顆星'
-    return `<button style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" ${locked?'disabled':''} class="${state}${last?' boss':''}" aria-label="第 ${i+1} 關 ${l.name} ${say}">${last?crest(state):banner(state)}${stars[i][0]?`<span class="lights">${stars[i].map(star).join('')}</span>`:''}<span class="label">${i+1} ${l.name}</span></button>`
+    const count=stars[i].filter(Boolean).length
+    const say=locked?t('未解鎖','Locked'):t(`${count} 顆星`,count===1?'1 star':`${count} stars`)
+    return `<button style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" ${locked?'disabled':''} class="${state}${last?' boss':''}" aria-label="${t(`第 ${i+1} 關 ${l.name} ${say}`,`Stage ${i+1} ${l.name}, ${say}`)}">${last?crest(state):banner(state)}${stars[i][0]?`<span class="lights">${stars[i].map(star).join('')}</span>`:''}<span class="label">${i+1} ${l.name}</span></button>`
   }).join('')
   const roads=trail(kind,page).map((d,i)=>`<path class="road${unlock||stars[from+i][0]?' walked':''}" d="${d}"/>`).join('')
   return `<div class="pan"><div id="trail" class="${kind} page${page}"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${roads}</svg>${flags}</div></div>
-    <div class="top"><button aria-label="回首頁">${back}</button><button id="turn" class="${page?'left':'right'}" aria-label="第${'一二'[page]}章 ${CHAPTERS[page]}，換到${CHAPTERS[1-page]}"><span>${CHAPTERS[page]}</span><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M8 4L23 15 8 26Z" fill="#ffc928" stroke="#33190a" stroke-width="3.4" stroke-linejoin="round"/></svg></button><b class="tally" aria-label="星星 ${total}／${CAMPAIGN.length*3}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}" fill="#ffc928" stroke="#3f210b" stroke-width="1.8" stroke-linejoin="round"/></svg>${total}／${CAMPAIGN.length*3}</b></div>
-    <button id="feats">${cup}<span>戰績</span></button>`
+    <div class="top"><button aria-label="${t('回首頁','Home')}">${back}</button><button id="turn" class="${page?'left':'right'}" aria-label="${t(`第${'一二'[page]}章 ${CHAPTERS[page]}，換到${CHAPTERS[1-page]}`,`Chapter ${page+1} ${CHAPTERS[page]}, switch to ${CHAPTERS[1-page]}`)}"><span>${CHAPTERS[page]}</span><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M8 4L23 15 8 26Z" fill="#ffc928" stroke="#33190a" stroke-width="3.4" stroke-linejoin="round"/></svg></button><b class="tally" aria-label="${t(`星星 ${total}／${CAMPAIGN.length*3}`,`${total} of ${CAMPAIGN.length*3} stars`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}" fill="#ffc928" stroke="#3f210b" stroke-width="1.8" stroke-linejoin="round"/></svg>${t(`${total}／${CAMPAIGN.length*3}`,`${total}/${CAMPAIGN.length*3}`)}</b></div>
+    <button id="feats">${cup}<span>${t('戰績','Records')}</span></button>`
 }

@@ -1,6 +1,7 @@
 // 戰場音效：聽 sim 的事件，依鏡頭遠近決定大小聲與左右。檔案清單在 sound_list.js。
-import {BUILDINGS,UNITS,elfUnits} from './data.js'
+import {BUILDINGS,UNITS,HEROES,elfUnits} from './data.js'
 import {SOUNDS} from './sound_list.js'
+import {en} from './lang.js'
 
 const VOLUME=.75,VOICES=14
 const ATTACK={
@@ -12,6 +13,8 @@ const ATTACK={
   k_tower:'crossbow',d_tower:'soulfire',k_cannon:'cannon'
 }
 const SKILL={erin:['holy_smash','war_drum'],mor:['frost_nova','summon_dead'],fiya:['thorn','heal']}
+// 英雄台詞：voice/<語言>/<英雄>_<句>.mp3。登場和倒下一定說；技能太常放，同一位隔 VOICE_GAP 秒才再開口。
+const LINES=['enter','skill0','skill1','death'],VOICE_LEVEL=1.15,VOICE_GAP=20
 const UNDEAD=new Set(['mor','zombie','choker','plague','necro','highnecro','skeleton','vampire','vamplord','banshee','golem'])
 // 音量，以及同一種音效最短要隔幾秒才能再響（人多時不會糊成一團）。
 const MIX={
@@ -25,6 +28,7 @@ const MIX={
   explosion:[.8,.14],death_kingdom:[.45,.13],death_undead:[.45,.13],collapse:[.9,.2],castle_fall:[1.2,1],
   alarm:[.8,14],raise:[.5,.6],horn:[.8,1],rescue:[1,1],build:[.7,.1],built:[.7,.1],income:[.35,1],sell:[.7,.1],click:[.5,.04]
 }
+for(const hero of Object.keys(HEROES))for(const line of LINES)MIX[`${hero}_${line}`]=[VOICE_LEVEL,1.5]
 
 export class Sound {
   constructor(music,view){
@@ -33,6 +37,8 @@ export class Sound {
     this.buffers=new Map()
     this.last={}
     this.voices=0
+    this.spoken={}
+    this.talking=0
     document.addEventListener('click',e=>{
       const b=e.target.closest?.('button')
       if(b&&!b.disabled)this.play(b.id==='sell'?'sell':'click')
@@ -57,6 +63,25 @@ export class Sound {
     }
     return true
   }
+  // 有英雄的對戰才下載台詞，只抓目前語言、這場會出現的英雄。
+  loadLines(heroes){
+    for(const {type:hero} of heroes)if(!this.spoken[hero]){
+      this.spoken[hero]={}
+      for(const line of LINES)fetch(new URL(`../voice/${en?'en':'zh'}/${hero}_${line}.mp3`,import.meta.url))
+        .then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(d=>this.music.ctx.decodeAudioData(d)).then(b=>this.buffers.set(`${hero}_${line}`,[b])).catch(()=>{})
+    }
+  }
+  say(e,line){
+    const last=this.spoken[e.type],now=this.music.ctx?.currentTime
+    if(!last||!now)return
+    if(line.startsWith('skill')&&now-(last[e.side]??-99)<VOICE_GAP)return
+    // 兩邊同時開口會聽不清楚，敵方讓我方先說。
+    if(e.side&&now<this.talking)return
+    if(!e.side)this.talking=now+2
+    last[e.side]=now
+    // 我方英雄登場和倒下，鏡頭在哪裡都聽得到；其餘照距離。
+    this.play(`${e.type}_${line}`,e.side||line.startsWith('skill')?e:undefined)
+  }
   // at 是發聲位置；不給就當作介面音效，固定音量、置中。
   play(name,at){
     if(!MIX[name]||!this.ready()||!this.buffers.get(name)?.length)return
@@ -72,7 +97,7 @@ export class Sound {
     this.last[name]=now
     const node=ctx.createBufferSource(),g=ctx.createGain()
     node.buffer=list[Math.floor(Math.random()*list.length)]
-    if(at)node.playbackRate.value=.94+Math.random()*.12
+    if(at&&!HEROES[name.split('_')[0]])node.playbackRate.value=.94+Math.random()*.12
     g.gain.value=gain
     let tail=node.connect(g)
     if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;tail=g.connect(p)}
@@ -88,7 +113,11 @@ export class Sound {
       if(performance.now()>this.hornBy)this.hornBy=0
       else if(this.ready()&&this.buffers.has('horn')){this.hornBy=0;this.play('horn')}
     }
+    if(this.view.sim.heroes&&this.ready())this.loadLines(this.view.sim.heroes)
     for(const {type,entity:e,side,skill} of events){
+      if(type==='heroEnter')this.say(e,'enter')
+      else if(type==='heroSkill')this.say(e,'skill'+skill)
+      else if(type==='heroDeath')this.say(e,'death')
       if(type==='wave')this.play('wave_horn')
       else if(type==='boss')this.play('boss_roar')
       else if(type==='chestTaken'||(type==='mineTaken'&&!e.side))this.play('chest_open')

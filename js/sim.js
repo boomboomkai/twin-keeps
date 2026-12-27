@@ -224,7 +224,7 @@ export class Sim {
   }
   spawn(side,type,x,z,lane=nearestLane(this.map,z,x)){
     const d=unitData(type)
-    const u=this.entity(side,type,x,z,unitAt(type,this.difficulty)?.hp??d.hp,H[type]?.radius??(type==='golem'?.58:type==='skeleton'?.34:.5))
+    const u=this.entity(side,type,x,z,unitAt(type,this.difficulty,this.map.id)?.hp??d.hp,H[type]?.radius??(type==='golem'?.58:type==='skeleton'?.34:.5))
     Object.assign(u,{lane,armor:d.armor,def:d.def,air:!!d.air,target:null,
       expires:this.time+(d.life||Infinity),raiseAt:this.time+(d.raise||Infinity),
       poison:0,poisonTicks:0,stun:0,slow:0,slowUntil:0,dx:0,dz:0,joining:Math.abs(z-laneZ(this.map,x,lane))>1})
@@ -288,7 +288,7 @@ export class Sim {
       roll+=d.bash[1]
       if(unitData(t.type))t.stun=Math.max(t.stun,this.time+d.bash[2])
     }
-    roll*=unitAt(a.type,this.difficulty)?.power??1 // 只有兵種有倍率，塔和英雄是 1
+    roll*=unitAt(a.type,this.difficulty,this.map.id)?.power??1 // 只有兵種有倍率，塔和英雄是 1
     if(unitData(a.type)&&this.mode?.damageFactor)roll*=this.mode.damageFactor
     const dealt=Math.min(t.hp,damage(roll,d.atk||'siege',t.armor,t.def+t.aura))
     if(d.proj==='moon'||d.proj==='thorn'||d.proj==='arrow'&&U[a.type])this.emit('impact',a,t)

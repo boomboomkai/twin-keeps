@@ -8,8 +8,8 @@ document.documentElement.classList.toggle('tall',matchMedia('(orientation:portra
 document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 </script>
 <script src="js/crash.js"></script>
-<title>雙城戰線</title>
-<meta name="description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">
+<title data-en="Twin Keeps">雙城戰線</title>
+<meta name="description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。" data-en="Build barracks, send troops into battle automatically and destroy the enemy Keep in this 3D strategy game.">
 <meta name="theme-color" content="#4a2a18">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,9 +18,9 @@ document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 <link rel="icon" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<meta name="apple-mobile-web-app-title" content="雙城戰線">
-<meta property="og:title" content="雙城戰線">
-<meta property="og:description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。">
+<meta name="apple-mobile-web-app-title" content="雙城戰線" data-en="Twin Keeps">
+<meta property="og:title" content="雙城戰線" data-en="Twin Keeps">
+<meta property="og:description" content="蓋兵營、自動出兵、推倒敵方主城的 3D 網頁戰略遊戲。" data-en="Build barracks, send troops into battle automatically and destroy the enemy Keep in this 3D strategy game.">
 <meta property="og:site_name" content="BoomBoom STUDIO">
 <meta property="og:url" content="https://boomboomkai.github.io/twin-keeps/">
 <meta property="og:image" content="https://boomboomkai.github.io/twin-keeps/icons/icon-512.png">
@@ -31,6 +31,9 @@ document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 <link rel="stylesheet" href="css/menu.css">
 <link rel="stylesheet" href="css/read.css">
 <link rel="stylesheet" href="css/atlas.css">
+<link rel="stylesheet" href="css/lang-menu.css">
+<link rel="stylesheet" href="css/lang-hud.css">
+<script type="module" src="js/lang.js"></script>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -39,36 +42,36 @@ document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 <button class="sound"></button>
 <div id="valley" aria-hidden="true"></div>
 <div id="lobby">
-<div class="crest"><h1>雙城戰線</h1></div>
-<nav id="modes" aria-label="遊戲模式"><button class="mode" id="toBattle"></button><button class="mode" id="toCampaign"></button><button class="mode" id="toEndless"></button></nav>
-<div id="extras"><button id="teach">新手教學</button><button id="records">戰績</button></div>
-<p id="credit">音效：ElevenLabs（elevenlabs.io）</p>
+<div class="crest"><h1 data-en="Twin Keeps">雙城戰線</h1></div>
+<nav id="modes" aria-label="遊戲模式" data-en="Game modes"><button class="mode" id="toBattle"></button><button class="mode" id="toCampaign"></button><button class="mode" id="toEndless"></button></nav>
+<div id="extras"><button id="teach" data-en="Tutorial">新手教學</button><button id="records" data-en="Records">戰績</button><button id="language" data-en="中文">English</button></div>
+<p id="credit" data-en="Sound and voices by ElevenLabs (elevenlabs.io)">音效與配音：ElevenLabs（elevenlabs.io）</p>
 </div>
 <section class="wood" id="setup" hidden>
-<div class="bar"><button id="leave" aria-label="回首頁"><i class="i up"></i></button><h2 id="setupName">對戰準備</h2></div>
+<div class="bar"><button id="leave" aria-label="回首頁" data-en="Main Menu"><i class="i up"></i></button><h2 id="setupName" data-en="Battle Setup">對戰準備</h2></div>
 <p id="best" hidden></p>
 <div id="options"></div>
-<button class="gold" id="start">出戰</button>
+<button class="gold" id="start" data-en="Fight">出戰</button>
 </section>
 </main>
-<dialog id="atlas" aria-label="闖關地圖"></dialog>
+<dialog id="atlas" aria-label="闖關地圖" data-en="Campaign map"></dialog>
 <dialog class="wood" id="book"></dialog>
 <dialog class="wood" id="mission"></dialog>
-<dialog class="wood" id="broken"><h2>遊戲出了點問題</h2><div class="paper"><p>這一局沒辦法繼續。錯誤紀錄存在這台裝置上，複製後傳給我們，就能找出原因。</p></div><button id="copyBroken">複製錯誤紀錄</button><button class="gold" id="reload">重新開始</button></dialog>
+<dialog class="wood" id="broken"><h2 data-en="Something went wrong">遊戲出了點問題</h2><div class="paper"><p data-en="This match stopped. Copy the error log saved on this device and send it to us so we can investigate.">這一局沒辦法繼續。錯誤紀錄存在這台裝置上，複製後傳給我們，就能找出原因。</p></div><button id="copyBroken" data-en="Copy error log">複製錯誤紀錄</button><button class="gold" id="reload" data-en="Restart">重新開始</button></dialog>
 <div id="hud" hidden>
 <button class="sound"></button>
 <header class="wood">
-<div class="keep blue"><i class="i"></i><div class="who"><b>我方</b><span class="pips"></span></div><div class="hp"><i></i><span id="blue"></span></div></div>
+<div class="keep blue"><i class="i"></i><div class="who"><b data-en="Allies">我方</b><span class="pips"></span></div><div class="hp"><i></i><span id="blue"></span></div></div>
 <div class="clock"><i class="i glass"></i><small id="round"></small><strong id="time"></strong></div>
-<div class="keep red"><i class="i"></i><div class="who"><b>敵方</b><span class="pips"></span></div><div class="hp"><i></i><span id="red"></span></div></div>
+<div class="keep red"><i class="i"></i><div class="who"><b data-en="Enemy">敵方</b><span class="pips"></span></div><div class="hp"><i></i><span id="red"></span></div></div>
 <div class="cash"><i class="i coin"></i><strong id="gold"></strong><small id="income"></small></div>
-<button id="speed">1×</button><button id="pause">暫停</button>
+<button id="speed">1×</button><button id="pause" data-en="Pause">暫停</button>
 </header>
 <div id="notice" class="wood" hidden aria-live="polite"></div>
-<div id="rest" class="wood" hidden><h2>已暫停</h2><button class="gold" id="resume">繼續</button><button id="quit">回主選單</button></div>
+<div id="rest" class="wood" hidden><h2 data-en="Paused">已暫停</h2><button class="gold" id="resume" data-en="Resume">繼續</button><button id="quit" data-en="Main Menu">回主選單</button></div>
 <div id="map" class="wood"><canvas id="mini" width="408" height="204"></canvas>
-<div class="row"><button id="home"><i class="i tower"></i>主城</button><button id="front"><i class="i spear"></i>前線</button></div></div>
-<button id="rescue"><i class="i horn"></i><span><b>緊急救援</b><small>每局一次</small></span></button>
+<div class="row"><button id="home" data-en="Keep"><i class="i tower"></i>主城</button><button id="front" data-en="Front"><i class="i spear"></i>前線</button></div></div>
+<button id="rescue"><i class="i horn"></i><span><b data-en="Rescue">緊急救援</b><small data-en="Once per round">每局一次</small></span></button>
 <svg id="guide" hidden aria-hidden="true" viewBox="0 0 60 70">
 <defs><linearGradient id="brass" x2="0" y2="1"><stop stop-color="#fff3a6"/><stop offset=".45" stop-color="#ffc02e"/><stop offset="1" stop-color="#d67a12"/></linearGradient></defs>
 <path stroke="#3d1805" stroke-width="7" stroke-linejoin="round" fill="#3d1805" d="M19 5H41V31H55L30 64 5 31H19Z"/>
@@ -76,13 +79,13 @@ document.documentElement.style.setProperty('--vh',innerHeight/100+'px')
 <path fill="#fffbd9" opacity=".85" d="M22 8H27V34H12L10 33H22Z"/><path fill="#a9530c" opacity=".55" d="M38 8H41V31H55L30 64 30 58 48 34H38Z"/>
 <circle cx="30" cy="35" r="6.5" fill="#1d4fa8" stroke="#3d1805" stroke-width="2.5"/><circle cx="28" cy="33" r="2" fill="#bfe2ff"/>
 </svg>
-<div id="coach" class="wood" hidden aria-live="polite"><div><span></span><div id="studs" aria-hidden="true"></div></div><button id="undo" hidden>取消</button><button id="skip">略過</button></div>
-<div id="placement" class="wood" hidden><span></span><button id="cancel">取消</button></div>
+<div id="coach" class="wood" hidden aria-live="polite"><div><span></span><div id="studs" aria-hidden="true"></div></div><button id="undo" hidden data-en="Cancel">取消</button><button id="skip" data-en="Skip">略過</button></div>
+<div id="placement" class="wood" hidden><span></span><button id="cancel" data-en="Cancel">取消</button></div>
 <div id="deck"></div>
 <aside class="wood" id="info" hidden></aside>
 <aside class="wood" id="tip" hidden></aside>
 </div>
-<dialog class="wood" id="result"><i class="i" id="badge"></i><small></small><h2></h2><p></p><section id="summary" class="paper"></section><button class="gold" id="next" hidden>下一關</button><div class="row ends"><button id="back">回主選單</button><button class="gold" id="again">再戰一場</button></div></dialog>
+<dialog class="wood" id="result"><i class="i" id="badge"></i><small></small><h2></h2><p></p><section id="summary" class="paper"></section><button class="gold" id="next" hidden data-en="Next level">下一關</button><div class="row ends"><button id="back" data-en="Main Menu">回主選單</button><button class="gold" id="again" data-en="Play Again">再戰一場</button></div></dialog>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

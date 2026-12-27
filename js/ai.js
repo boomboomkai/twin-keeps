@@ -12,7 +12,7 @@ export class AI {
 
   step() {
     const { sim: s, side, level } = this
-    const unit = type => unitAt(type, s.difficulty) // 和戰場上套用倍率後的數值一致
+    const unit = type => unitAt(type, s.difficulty, s.map.id) // 和戰場上套用倍率後的數值一致
     if (side && s.mode?.waves) return
     const can = key => key !== this.ban && allowed(s.mode,side,key)
     if (s.winner !== null) return

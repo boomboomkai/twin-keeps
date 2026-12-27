@@ -1,3 +1,4 @@
+import {t} from './lang.js'
 import {Sim,DT} from './sim.js'
 import {AI} from './ai.js'
 import {View} from './view.js'
@@ -35,7 +36,7 @@ function start(blue,red,level,teach=false,mode=null){
 let last=performance.now(),sample=last,frames=0,beat=0,failed=0
 // 記下出錯時正在玩什麼，方便重現。
 const crash=window.__crash
-crash.scene=()=>ui.menu?'在選單':`${sim.mode?.kind||'battle'} 第${sim.mode?.level||sim.round}關局，地圖 ${sim.map.id}，${sim.races.join(' 對 ')}，${ui.difficulty}，第 ${Math.floor(sim.time)} 秒，${sim.units.length} 人，每秒 ${view.fps||'?'} 幀，${ui.speed} 倍速`
+crash.scene=()=>ui.menu?t('在選單','Main menu'):t(`${sim.mode?.kind||'battle'} 第${sim.mode?.level||sim.round}關局，地圖 ${sim.map.id}，${sim.races.join(' 對 ')}，${ui.difficulty}，第 ${Math.floor(sim.time)} 秒，${sim.units.length} 人，每秒 ${view.fps||'?'} 幀，${ui.speed} 倍速`,`${sim.mode?.kind||'battle'} #${sim.mode?.level||sim.round}, map ${sim.map.id}, ${sim.races.join(' vs ')}, ${{'簡單':'Easy','普通':'Normal','困難':'Hard'}[ui.difficulty]}, ${Math.floor(sim.time)}s, ${sim.units.length} troops, ${view.fps||'?'} FPS, ${ui.speed}x`)
 addEventListener('visibilitychange',()=>{if(document.hidden)crash.live(null)})
 document.querySelector('#copyBroken').onclick=e=>ui.screens.copyErrors(e.currentTarget)
 document.querySelector('#reload').onclick=()=>location.reload()
@@ -67,7 +68,7 @@ function frame(now){
     draw(now)
     failed=0
   }catch(e){
-    crash.note('畫面更新出錯',e)
+    crash.note(t('畫面更新出錯','Frame update failed'),e)
     if(++failed===60){
       crash.live(null)
       document.querySelectorAll('dialog[open]').forEach(d=>d.close())
@@ -111,7 +112,7 @@ function draw(now){
     frames++
     if(now-sample>=1000){
       view.fps=Math.round(frames*1000/(now-sample))
-      meter.textContent=`每秒 ${view.fps} 幀 · 繪製 ${view.calls} 次 · ${sim.units.length} 人 · ×${view.quality.ratio}`
+      meter.textContent=t(`每秒 ${view.fps} 幀 · 繪製 ${view.calls} 次 · ${sim.units.length} 人 · ×${view.quality.ratio}`,`${view.fps} FPS · ${view.calls} draws · ${sim.units.length} troops · x${view.quality.ratio}`)
       sample=now
       frames=0
     }
